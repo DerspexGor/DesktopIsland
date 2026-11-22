@@ -1,0 +1,39 @@
+﻿using System.Collections.ObjectModel;
+
+namespace DesktopIsland.Extensions.Docker;
+
+/// <summary>Группа контейнеров одного compose-проекта.</summary>
+public sealed class ProjectItem(string name) : ObservableBase
+{
+    private bool _isBusy;
+
+    public string Name { get; } = name;
+
+    public ObservableCollection<ContainerItem> Containers { get; } = [];
+
+    public bool IsBusy
+    {
+        get => _isBusy;
+        set
+        {
+            if (SetProperty(ref _isBusy, value))
+                OnPropertyChanged(nameof(IsIdle));
+        }
+    }
+
+    public bool IsIdle => !IsBusy;
+
+    public bool AllRunning => Containers.Count > 0 && Containers.All(c => c.IsRunning);
+    public string Summary => $"{Containers.Count(c => c.IsRunning)}/{Containers.Count}";
+    public string GroupGlyph => AllRunning ? "\uE71A" : "\uE768";
+    public string GroupTooltip => AllRunning ? "Stop all" : "Start all";
+
+    /// <summary>Контейнеры поменялись: обновить производные свойства.</summary>
+    public void NotifyChanged()
+    {
+        OnPropertyChanged(nameof(Summary));
+        OnPropertyChanged(nameof(AllRunning));
+        OnPropertyChanged(nameof(GroupGlyph));
+        OnPropertyChanged(nameof(GroupTooltip));
+    }
+}

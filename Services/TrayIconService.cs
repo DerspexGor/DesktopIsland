@@ -1,0 +1,93 @@
+﻿using H.NotifyIcon;
+using H.NotifyIcon.Core;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media.Imaging;
+using System.Windows.Input;
+
+namespace DesktopIsland.Services;
+
+public sealed partial class TrayIconService : IDisposable
+{
+    private readonly TaskbarIcon _taskbarIcon;
+    private readonly MenuFlyoutItem _dockVisibilityItem;
+
+    public TrayIconService()
+    {
+        _dockVisibilityItem = new MenuFlyoutItem
+        {
+            Command = new RelayCommand(
+                () => App.Instance.WindowManager.ToggleDock()
+            )
+        };
+
+        _taskbarIcon = new TaskbarIcon
+        {
+            Visibility = Visibility.Visible,
+            ToolTipText = "DesktopIsland",
+            IconSource = new BitmapImage(
+                new Uri("ms-appx:///Assets/AppIcon.ico")
+            ),
+            ContextFlyout = CreateContextMenu(),
+            MenuActivation = PopupActivationMode.LeftOrRightClick
+        };
+
+        App.Instance.WindowManager.DockVisibilityChanged += UpdateDockMenuItem;
+
+        UpdateDockMenuItem();
+
+        _taskbarIcon.ForceCreate();
+    }
+
+    private MenuFlyout CreateContextMenu()
+    {
+        return new MenuFlyout
+        {
+            Items =
+            {
+                _dockVisibilityItem,
+
+                new MenuFlyoutItem
+                {
+                    Text = "Settings",
+                    Command = new RelayCommand(
+                        () => App.Instance.WindowManager.ShowSettings()
+                    )
+                },
+
+                new MenuFlyoutSeparator(),
+
+                new MenuFlyoutItem
+                {
+                    Text = "Exit",
+                    Command = new RelayCommand(
+                        () => App.Instance.Shutdown()
+                    )
+                }
+            }
+        };
+    }
+
+    private void UpdateDockMenuItem()
+    {
+        _dockVisibilityItem.Text =
+            App.Instance.WindowManager.IsDockVisible
+                ? "Hide Dock"
+                : "Show Dock";
+    }
+
+    public void Dispose()
+    {
+        App.Instance.WindowManager.DockVisibilityChanged -= UpdateDockMenuItem;
+        _taskbarIcon.Dispose();
+    }
+
+    private sealed partial class RelayCommand(Action execute) : ICommand
+    {
+        public event EventHandler? CanExecuteChanged;
+
+        public bool CanExecute(object? parameter) => true;
+
+        public void Execute(object? parameter) => execute();
+    }
+}

@@ -1,0 +1,10 @@
+{
+  "profiles": {
+    "DesktopIsland (Package)": {
+      "commandName": "MsixPackage"
+    },
+    "DesktopIsland (Unpackaged)": {
+      "commandName": "Project"
+    }
+  }
+}
