@@ -3,12 +3,13 @@ using Microsoft.UI.Xaml.Media;
 
 namespace DesktopIsland.Extensions.Docker;
 
-public sealed class ContainerItem(string id) : ObservableBase
+public sealed partial class ContainerItem(string id) : ObservableBase
 {
     private static readonly Brush RunningBrush = new SolidColorBrush(ColorHelper.FromArgb(255, 108, 203, 95));
     private static readonly Brush StoppedBrush = new SolidColorBrush(ColorHelper.FromArgb(255, 142, 142, 147));
 
     private string _name = "";
+    private string _fullName = "";
     private string _statusText = "";
     private string _cpuText = "";
     private string _memoryText = "";
@@ -18,6 +19,7 @@ public sealed class ContainerItem(string id) : ObservableBase
     public string Id { get; } = id;
 
     public string Name { get => _name; private set => SetProperty(ref _name, value); }
+    public string FullName { get => _fullName; private set => SetProperty(ref _fullName, value); }
     public string StatusText { get => _statusText; private set => SetProperty(ref _statusText, value); }
     public string CpuText { get => _cpuText; private set => SetProperty(ref _cpuText, value); }
     public string MemoryText { get => _memoryText; private set => SetProperty(ref _memoryText, value); }
@@ -54,7 +56,8 @@ public sealed class ContainerItem(string id) : ObservableBase
 
     public void Update(ContainerInfo info)
     {
-        Name = info.Name;
+        Name = info.DisplayName;
+        FullName = info.Name;
         StatusText = info.Status;
         IsRunning = info.State == "running";
 

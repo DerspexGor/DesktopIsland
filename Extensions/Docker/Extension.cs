@@ -1,9 +1,8 @@
-﻿using DesktopIsland.Extensions.Music;
-using Microsoft.UI.Xaml;
+﻿using Microsoft.UI.Xaml;
 
 namespace DesktopIsland.Extensions.Docker;
 
-public sealed class Extension : IExtension, IDisposable
+public sealed partial class Extension : IExtension, IDisposable
 {
     private readonly Controller _controller = new();
     private bool _initialized;

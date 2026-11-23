@@ -3,7 +3,7 @@
 namespace DesktopIsland.Extensions.Docker;
 
 /// <summary>Группа контейнеров одного compose-проекта.</summary>
-public sealed class ProjectItem(string name) : ObservableBase
+public sealed partial class ProjectItem(string name) : ObservableBase
 {
     private bool _isBusy;
 

@@ -1,13 +1,40 @@
 ﻿using System.Collections.ObjectModel;
 using System.Diagnostics;
+using System.Xml.Linq;
 
 namespace DesktopIsland.Extensions.Docker;
 
-public sealed class Controller : ObservableBase, IDisposable
+public sealed partial class Controller : ObservableBase, IDisposable
 {
+    public enum EngineState { Unknown, Stopped, Starting, Running, Stopping }
+
+    private readonly DockerEngine _engine = new();
+    private EngineState _engineState = EngineState.Unknown;
+
+    public EngineState Engine
+    {
+        get => _engineState;
+        private set
+        {
+            if (!SetProperty(ref _engineState, value)) return;
+            OnPropertyChanged(nameof(IsEngineBusy));
+            OnPropertyChanged(nameof(ShowStart));
+            OnPropertyChanged(nameof(ShowStop));
+            OnPropertyChanged(nameof(ShowList));
+            OnPropertyChanged(nameof(ShowStopped));
+        }
+    }
+    public bool IsEngineBusy => Engine is EngineState.Starting or EngineState.Stopping;
+    public bool ShowStart => Engine is EngineState.Stopped or EngineState.Unknown;
+    public bool ShowStop => Engine == EngineState.Running;
+    public bool ShowList => Engine == EngineState.Running;
+    public bool ShowStopped => Engine == EngineState.Stopped;
+
     private static readonly TimeSpan ListInterval = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan StatsInterval = TimeSpan.FromSeconds(3);
     private const string OtherProject = "Other";
+    private static readonly Comparison<ContainerItem> ByName =
+        (a, b) => string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase);
 
     private readonly DockerClient _docker = new();
     private readonly CancellationTokenSource _cts = new();
@@ -66,7 +93,13 @@ public sealed class Controller : ObservableBase, IDisposable
     {
         try
         {
+            if (!DockerClient.IsEngineAvailable())
+                throw new IOException("Docker pipe not found");
+
             var list = await _docker.GetContainersAsync(ct);
+
+            if (!IsEngineBusy) 
+                Engine = EngineState.Running;
 
             Apply(list);
             StatusText = $"{list.Count(c => c.State == "running")} running";
@@ -79,9 +112,37 @@ public sealed class Controller : ObservableBase, IDisposable
         {
             Debug.WriteLine($"Docker: {ex.Message}");
 
-            Apply([]);
-            StatusText = "Docker not running";
+            if (!IsEngineBusy) { 
+                Apply([]);
+                Engine = EngineState.Stopped;
+                StatusText = "Docker not running";
+            }
         }
+    }
+
+    public async Task ToggleEngineAsync()
+    {
+        if (IsEngineBusy) return;
+
+        bool start = Engine != EngineState.Running;
+        Engine = start ? EngineState.Starting : EngineState.Stopping;
+        StatusText = start ? "Starting Docker…" : "Stopping Docker…";
+
+        try
+        {
+            await (start ? DockerEngine.StartAsync(_cts.Token) : DockerEngine.StopAsync(_cts.Token));
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Debug.WriteLine($"Docker engine: {ex.Message}");
+            StatusText = start ? "Couldn't start Docker" : "Couldn't stop Docker";
+        }
+        finally
+        {
+            Engine = EngineState.Unknown;
+        }
+
+        await RefreshAsync(_cts.Token);   // сразу выставит Running / Stopped
     }
 
     /// <summary>Приводит коллекции в соответствие со списком от Docker, не пересоздавая элементы.</summary>
@@ -96,15 +157,14 @@ public sealed class Controller : ObservableBase, IDisposable
             if (!_containers.TryGetValue(info.Id, out var item))
             {
                 item = new ContainerItem(info.Id);
+                item.Update(info);                 // имя нужно до вставки: по нему сортируем
                 _containers[info.Id] = item;
-
-                InsertSorted(
-                    GetProject(info.Project ?? OtherProject).Containers,
-                    item,
-                    (a, b) => string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase));
+                InsertSorted(GetProject(info.Project ?? OtherProject).Containers, item, ByName);
             }
-
-            item.Update(info);
+            else
+            {
+                item.Update(info);
+            }
         }
 
         // Удалённые контейнеры и опустевшие группы
@@ -170,7 +230,7 @@ public sealed class Controller : ObservableBase, IDisposable
         try
         {
             using var timer = new PeriodicTimer(StatsInterval);
-
+            
             while (await timer.WaitForNextTickAsync(ct))
             {
                 if (!_statsActive)

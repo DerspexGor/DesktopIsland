@@ -4,16 +4,27 @@ using System.Text.Json;
 
 namespace DesktopIsland.Extensions.Docker;
 
-public sealed record ContainerInfo(string Id, string Name, string State, string Status, string? Project);
+public sealed record ContainerInfo(
+    string Id, string Name, string State, string Status,
+    string? Project, string? Service = null, string? Number = null)
+{    
+    public string DisplayName =>
+        Service is null ? Name : Number is null ? Service : $"{Service}-{Number}";
+}
 
 public sealed record ContainerStats(double CpuPercent, long MemoryBytes);
 
 /// <summary>Минимальный клиент Docker Engine API поверх именованного канала.</summary>
-public sealed class DockerClient : IDisposable
+public sealed partial class DockerClient : IDisposable
 {
     // Канал, который использует docker CLI (docker context inspect)
     private const string PipeName = "dockerDesktopLinuxEngine";
     private const string ProjectLabel = "com.docker.compose.project";
+    private const string ServiceLabel = "com.docker.compose.service";
+    private const string NumberLabel = "com.docker.compose.container-number";
+
+    /// <summary>Есть ли сейчас канал движка. Нет канала: Docker не запущен, запрос слать не нужно.</summary>
+    public static bool IsEngineAvailable() => File.Exists(@"\\.\pipe\" + PipeName);
 
     private readonly HttpClient _http;
 
@@ -65,24 +76,26 @@ public sealed class DockerClient : IDisposable
                 ? names[0].GetString()!.TrimStart('/')
                 : id[..12];
 
-            string? project = null;
-            if (c.TryGetProperty("Labels", out var labels) &&
-                labels.ValueKind == JsonValueKind.Object &&
-                labels.TryGetProperty(ProjectLabel, out var p))
+            string state = c.GetProperty("State").GetString() ?? "";
+            string status = c.GetProperty("Status").GetString() ?? "";
+
+            string? project = null, service = null, number = null;
+
+            if (c.TryGetProperty("Labels", out var labels) && labels.ValueKind == JsonValueKind.Object)
             {
-                project = p.GetString();
+                project = Label(labels, ProjectLabel);
+                service = Label(labels, ServiceLabel);
+                number = Label(labels, NumberLabel);
             }
 
-            result.Add(new ContainerInfo(
-                id,
-                name,
-                c.GetProperty("State").GetString() ?? "",
-                c.GetProperty("Status").GetString() ?? "",
-                project));
+            result.Add(new ContainerInfo(id, name, state, status, project, service, number));
         }
 
         return result;
     }
+
+    private static string? Label(JsonElement labels, string key) =>
+        labels.TryGetProperty(key, out var v) && v.GetString() is { Length: > 0 } s ? s : null;
 
     /// <summary>Один ответ занимает ~1–2 с: Docker ждёт два цикла измерения, чтобы посчитать CPU.</summary>
     public async Task<ContainerStats> GetStatsAsync(string id, CancellationToken ct)

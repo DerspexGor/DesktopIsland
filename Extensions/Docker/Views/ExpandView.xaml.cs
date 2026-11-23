@@ -29,4 +29,10 @@ public sealed partial class ExpandView : UserControl
         if (sender is FrameworkElement { DataContext: ProjectItem project })
             await Controller.ToggleProjectAsync(project);
     }
+
+    private async void OnEngineToggleClick(object sender, RoutedEventArgs e)
+    {
+        StopFlyout.Hide();   // закрыть подтверждение, если нажали «Остановить»
+        await Controller.ToggleEngineAsync();
+    }
 }

@@ -13,19 +13,81 @@
         </Grid.RowDefinitions>
 
         <!-- Header -->
-        <StackPanel Spacing="2">
-            <TextBlock Text="Docker" Style="{StaticResource SubtitleTextBlockStyle}" />
-            <TextBlock
-                Text="{x:Bind Controller.StatusText, Mode=OneWay}"
-                Style="{StaticResource CaptionTextBlockStyle}"
+        <Grid ColumnSpacing="8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <StackPanel Spacing="2">
+                <TextBlock Text="Docker" Style="{StaticResource SubtitleTextBlockStyle}" />
+                <TextBlock
+                    Text="{x:Bind Controller.StatusText, Mode=OneWay}"
+                    Style="{StaticResource CaptionTextBlockStyle}"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            </StackPanel>
+
+            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                <ProgressRing
+                    Width="20" Height="20"
+                    IsActive="{x:Bind Controller.IsEngineBusy, Mode=OneWay}"
+                    Visibility="{x:Bind Controller.IsEngineBusy, Mode=OneWay}" />
+
+                <Button
+                    Style="{StaticResource SubtleButtonStyle}"
+                    Width="32" Height="32" Padding="0"
+                    Click="OnEngineToggleClick"
+                    Visibility="{x:Bind Controller.ShowStart, Mode=OneWay}"
+                    ToolTipService.ToolTip="Start Docker Desktop">
+                    <FontIcon Glyph="&#xE768;" FontSize="14" />
+                </Button>
+
+                <Button
+                    Style="{StaticResource SubtleButtonStyle}"
+                    Width="32" Height="32" Padding="0"
+                    Visibility="{x:Bind Controller.ShowStop, Mode=OneWay}"
+                    ToolTipService.ToolTip="Stop Docker Desktop">
+                    <FontIcon Glyph="&#xE71A;" FontSize="14" />
+                    <Button.Flyout>
+                        <Flyout x:Name="StopFlyout">
+                            <StackPanel Spacing="8" MaxWidth="220">
+                                <TextBlock
+                                    TextWrapping="Wrap"
+                                    Text="Остановить Docker Desktop? Все контейнеры будут остановлены." />
+                                <Button Content="Остановить" Click="OnEngineToggleClick" />
+                            </StackPanel>
+                        </Flyout>
+                    </Button.Flyout>
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <!-- Docker не запущен -->
+        <StackPanel
+            Grid.Row="1"
+            Spacing="12"
+            VerticalAlignment="Center"
+            HorizontalAlignment="Center"
+            Visibility="{x:Bind Controller.ShowStopped, Mode=OneWay}">
+            <FontIcon
+                Glyph="&#xE7B8;" FontSize="48"
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            <TextBlock
+                Text="Docker не запущен"
+                Style="{StaticResource BodyStrongTextBlockStyle}"
+                TextAlignment="Center" />
+            <Button
+                Content="Запустить Docker Desktop"
+                HorizontalAlignment="Center"
+                Click="OnEngineToggleClick" />
         </StackPanel>
 
         <!-- Projects -->
         <ScrollViewer
             Grid.Row="1"
             VerticalScrollBarVisibility="Auto"
-            HorizontalScrollBarVisibility="Disabled">
+            HorizontalScrollBarVisibility="Disabled"
+            Visibility="{x:Bind Controller.ShowList, Mode=OneWay}">
 
             <ItemsControl ItemsSource="{x:Bind Controller.Projects}">
                 <ItemsControl.ItemsPanel>
@@ -70,6 +132,7 @@
                                         Click="OnProjectToggleClick"
                                         IsEnabled="{x:Bind IsIdle, Mode=OneWay}"
                                         ToolTipService.ToolTip="{x:Bind GroupTooltip, Mode=OneWay}">
+                                        
                                         <FontIcon Glyph="{x:Bind GroupGlyph, Mode=OneWay}" FontSize="12" />
                                     </Button>
                                 </Grid>
@@ -94,7 +157,7 @@
                                             <StackPanel
                                                 Grid.Column="1"
                                                 VerticalAlignment="Center"
-                                                ToolTipService.ToolTip="{x:Bind Name, Mode=OneWay}">
+                                                ToolTipService.ToolTip="{x:Bind FullName, Mode=OneWay}">
                                                 <TextBlock
                                                     Text="{x:Bind Name, Mode=OneWay}"
                                                     TextTrimming="CharacterEllipsis"
