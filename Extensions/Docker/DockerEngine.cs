@@ -3,7 +3,7 @@
 namespace DesktopIsland.Extensions.Docker;
 
 /// <summary>Запуск и остановка самого Docker Desktop через его CLI.</summary>
-public sealed class DockerEngine
+public static class DockerEngine
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromMinutes(3);
 

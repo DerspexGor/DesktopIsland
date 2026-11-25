@@ -1,14 +1,11 @@
 ﻿using System.Collections.ObjectModel;
 using System.Diagnostics;
-using System.Xml.Linq;
 
 namespace DesktopIsland.Extensions.Docker;
 
 public sealed partial class Controller : ObservableBase, IDisposable
 {
     public enum EngineState { Unknown, Stopped, Starting, Running, Stopping }
-
-    private readonly DockerEngine _engine = new();
     private EngineState _engineState = EngineState.Unknown;
 
     public EngineState Engine
@@ -19,32 +16,26 @@ public sealed partial class Controller : ObservableBase, IDisposable
             if (!SetProperty(ref _engineState, value)) return;
             OnPropertyChanged(nameof(IsEngineBusy));
             OnPropertyChanged(nameof(ShowStart));
-            OnPropertyChanged(nameof(ShowStop));
-            OnPropertyChanged(nameof(ShowList));
-            OnPropertyChanged(nameof(ShowStopped));
+            OnPropertyChanged(nameof(IsRunning));
+            OnPropertyChanged(nameof(IsStopped));
         }
     }
     public bool IsEngineBusy => Engine is EngineState.Starting or EngineState.Stopping;
     public bool ShowStart => Engine is EngineState.Stopped or EngineState.Unknown;
-    public bool ShowStop => Engine == EngineState.Running;
-    public bool ShowList => Engine == EngineState.Running;
-    public bool ShowStopped => Engine == EngineState.Stopped;
+    public bool IsRunning => Engine == EngineState.Running;
+    public bool IsStopped => Engine == EngineState.Stopped;
 
     private static readonly TimeSpan ListInterval = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan StatsInterval = TimeSpan.FromSeconds(3);
-    private const string OtherProject = "Other";
-    private static readonly Comparison<ContainerItem> ByName =
-        (a, b) => string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase);
 
     private readonly DockerClient _docker = new();
     private readonly CancellationTokenSource _cts = new();
-    private readonly Dictionary<string, ContainerItem> _containers = [];
-    private readonly Dictionary<string, ProjectItem> _projects = [];
 
     private string _statusText = "Connecting…";
     private bool _statsActive;
 
-    public ObservableCollection<ProjectItem> Projects { get; } = [];
+    private readonly ContainerGroups _groups = new();
+    public ObservableCollection<ProjectItem> Projects => _groups.Projects;
 
     public string StatusText
     {
@@ -91,33 +82,41 @@ public sealed partial class Controller : ObservableBase, IDisposable
 
     private async Task RefreshAsync(CancellationToken ct)
     {
-        try
+        List<ContainerInfo>? list = null;
+
+        if (DockerClient.IsEngineAvailable())
         {
-            if (!DockerClient.IsEngineAvailable())
-                throw new IOException("Docker pipe not found");
-
-            var list = await _docker.GetContainersAsync(ct);
-
-            if (!IsEngineBusy) 
-                Engine = EngineState.Running;
-
-            Apply(list);
-            StatusText = $"{list.Count(c => c.State == "running")} running";
-        }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (Exception ex)
-        {
-            Debug.WriteLine($"Docker: {ex.Message}");
-
-            if (!IsEngineBusy) { 
-                Apply([]);
-                Engine = EngineState.Stopped;
-                StatusText = "Docker not running";
+            try
+            {
+                list = await _docker.GetContainersAsync(ct);
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"Docker: {ex.Message}");
             }
         }
+
+        if (list is null)
+        {
+            // Docker недоступен. Во время запуска/остановки движка состояние не трогаем.
+            if (IsEngineBusy)
+                return;
+
+            _groups.Apply([]);
+            Engine = EngineState.Stopped;
+            StatusText = "Docker not running";
+            return;
+        }
+
+        if (!IsEngineBusy)
+            Engine = EngineState.Running;
+
+        _groups.Apply(list);
+        StatusText = $"{list.Count(c => c.State == "running")} running";
     }
 
     public async Task ToggleEngineAsync()
@@ -145,84 +144,6 @@ public sealed partial class Controller : ObservableBase, IDisposable
         await RefreshAsync(_cts.Token);   // сразу выставит Running / Stopped
     }
 
-    /// <summary>Приводит коллекции в соответствие со списком от Docker, не пересоздавая элементы.</summary>
-    private void Apply(List<ContainerInfo> list)
-    {
-        var seen = new HashSet<string>();
-
-        foreach (var info in list)
-        {
-            seen.Add(info.Id);
-
-            if (!_containers.TryGetValue(info.Id, out var item))
-            {
-                item = new ContainerItem(info.Id);
-                item.Update(info);                 // имя нужно до вставки: по нему сортируем
-                _containers[info.Id] = item;
-                InsertSorted(GetProject(info.Project ?? OtherProject).Containers, item, ByName);
-            }
-            else
-            {
-                item.Update(info);
-            }
-        }
-
-        // Удалённые контейнеры и опустевшие группы
-        foreach (string id in _containers.Keys.Where(id => !seen.Contains(id)).ToList())
-        {
-            var item = _containers[id];
-            _containers.Remove(id);
-
-            foreach (var project in Projects.ToList())
-            {
-                if (!project.Containers.Remove(item))
-                    continue;
-
-                if (project.Containers.Count == 0)
-                {
-                    Projects.Remove(project);
-                    _projects.Remove(project.Name);
-                }
-
-                break;
-            }
-        }
-
-        foreach (var project in Projects)
-            project.NotifyChanged();
-    }
-
-    private ProjectItem GetProject(string name)
-    {
-        if (_projects.TryGetValue(name, out var project))
-            return project;
-
-        project = new ProjectItem(name);
-        _projects[name] = project;
-
-        InsertSorted(Projects, project, (a, b) =>
-        {
-            // "Other" всегда в конце
-            bool aOther = a.Name == OtherProject, bOther = b.Name == OtherProject;
-            if (aOther != bOther)
-                return aOther ? 1 : -1;
-
-            return string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase);
-        });
-
-        return project;
-    }
-
-    private static void InsertSorted<T>(ObservableCollection<T> list, T item, Comparison<T> compare)
-    {
-        int index = 0;
-
-        while (index < list.Count && compare(list[index], item) <= 0)
-            index++;
-
-        list.Insert(index, item);
-    }
-
     // ───────────── CPU и память ─────────────
 
     private async Task PollStatsAsync(CancellationToken ct)
@@ -236,7 +157,7 @@ public sealed partial class Controller : ObservableBase, IDisposable
                 if (!_statsActive)
                     continue;
 
-                var running = _containers.Values.Where(c => c.IsRunning).ToList();
+                var running = _groups.Running.ToList();
                 await Task.WhenAll(running.Select(c => UpdateStatsAsync(c, ct)));
             }
         }
@@ -264,61 +185,53 @@ public sealed partial class Controller : ObservableBase, IDisposable
     }
 
     // ───────────── Управление ─────────────
+    private Task StartOrStop(ContainerItem c, bool stop) =>
+        stop ? _docker.StopAsync(c.Id, _cts.Token) : _docker.StartAsync(c.Id, _cts.Token);
 
-    public async Task ToggleContainerAsync(ContainerItem item)
+
+    public Task ToggleContainerAsync(ContainerItem item)
     {
         if (item.IsBusy)
-            return;
+            return Task.CompletedTask;
 
-        item.IsBusy = true;
-
-        try
-        {
-            await (item.IsRunning
-                ? _docker.StopAsync(item.Id, _cts.Token)
-                : _docker.StartAsync(item.Id, _cts.Token));
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            Debug.WriteLine($"Docker action ({item.Name}): {ex.Message}");
-        }
-        finally
-        {
-            item.IsBusy = false;
-        }
-
-        await RefreshAsync(_cts.Token);
+        bool stop = item.IsRunning;
+        return RunActionAsync(item.Name, [item], null, c => StartOrStop(c, stop));
     }
 
     /// <summary>Если всё запущено, останавливает всё. Иначе запускает остановленные.</summary>
-    public async Task ToggleProjectAsync(ProjectItem project)
+    public Task ToggleProjectAsync(ProjectItem project)
     {
         if (project.IsBusy)
-            return;
+            return Task.CompletedTask;
 
         bool stop = project.AllRunning;
         var targets = project.Containers.Where(c => c.IsRunning == stop).ToList();
+        return RunActionAsync(project.Name, targets, project, c => StartOrStop(c, stop));
+    }
 
-        project.IsBusy = true;
+    /// <summary>Блокирует кнопки, выполняет действие над контейнерами, снимает блокировку и обновляет список.</summary>
+    private async Task RunActionAsync(
+        string name, List<ContainerItem> targets, ProjectItem? project, Func<ContainerItem, Task> action)
+    {
+        project?.IsBusy = true;
+
         foreach (var target in targets)
             target.IsBusy = true;
 
         try
         {
-            await Task.WhenAll(targets.Select(c => stop
-                ? _docker.StopAsync(c.Id, _cts.Token)
-                : _docker.StartAsync(c.Id, _cts.Token)));
+            await Task.WhenAll(targets.Select(action));
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            Debug.WriteLine($"Docker group action ({project.Name}): {ex.Message}");
+            Debug.WriteLine($"Docker action ({name}): {ex.Message}");
         }
         finally
         {
             foreach (var target in targets)
                 target.IsBusy = false;
 
-            project.IsBusy = false;
+            project?.IsBusy = false;
         }
 
         await RefreshAsync(_cts.Token);

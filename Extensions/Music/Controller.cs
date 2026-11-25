@@ -1,12 +1,10 @@
 ﻿using Microsoft.UI.Dispatching;
-using System.ComponentModel;
-using System.Runtime.CompilerServices;
 using Windows.Media.Control;
 using Microsoft.UI.Xaml.Media.Imaging;
 
 namespace DesktopIsland.Extensions.Music;
 
-public sealed partial class Controller : INotifyPropertyChanged, IDisposable
+public sealed partial class Controller : ObservableBase, IDisposable
 {
     private readonly DispatcherQueue _dispatcherQueue;
     private DispatcherQueueTimer? _positionTimer;
@@ -22,8 +20,6 @@ public sealed partial class Controller : INotifyPropertyChanged, IDisposable
     private bool _isAvailable;
     private bool _initialized;
     private BitmapImage? _cover;
-
-    public event PropertyChangedEventHandler? PropertyChanged;
 
     public string Title
     {
@@ -107,32 +103,6 @@ public sealed partial class Controller : INotifyPropertyChanged, IDisposable
         return time.TotalHours >= 1
             ? time.ToString(@"h\:mm\:ss")
             : time.ToString(@"m\:ss");
-    }
-
-    private void OnPropertyChanged(string propertyName)
-    {
-        PropertyChanged?.Invoke(
-            this,
-            new PropertyChangedEventArgs(propertyName)
-        );
-    }
-
-    private bool SetProperty<T>(
-        ref T field,
-        T value,
-        [CallerMemberName] string? propertyName = null)
-    {
-        if (EqualityComparer<T>.Default.Equals(field, value))
-            return false;
-
-        field = value;
-
-        PropertyChanged?.Invoke(
-            this,
-            new PropertyChangedEventArgs(propertyName)
-        );
-
-        return true;
     }
 
     public Controller()

@@ -59,39 +59,42 @@ public sealed partial class DockerClient : IDisposable
 
     public async Task<List<ContainerInfo>> GetContainersAsync(CancellationToken ct)
     {
-        using var response = await _http.GetAsync("/containers/json?all=true", ct);
+        using var doc = await GetJsonAsync("/containers/json?all=true", ct);
+        return [.. doc.RootElement.EnumerateArray().Select(ParseContainer)];
+    }
+
+    private static ContainerInfo ParseContainer(JsonElement c)
+    {
+        string id = c.GetProperty("Id").GetString()!;
+
+        var names = c.GetProperty("Names");
+        string name = names.GetArrayLength() > 0
+            ? names[0].GetString()!.TrimStart('/')
+            : id[..12];
+
+        string? project = null, service = null, number = null;
+
+        if (c.TryGetProperty("Labels", out var labels) && labels.ValueKind == JsonValueKind.Object)
+        {
+            project = Label(labels, ProjectLabel);
+            service = Label(labels, ServiceLabel);
+            number = Label(labels, NumberLabel);
+        }
+
+        return new ContainerInfo(
+            id, name,
+            c.GetProperty("State").GetString() ?? "",
+            c.GetProperty("Status").GetString() ?? "",
+            project, service, number);
+    }
+
+    private async Task<JsonDocument> GetJsonAsync(string path, CancellationToken ct)
+    {
+        using var response = await _http.GetAsync(path, ct);
         response.EnsureSuccessStatusCode();
 
         await using var stream = await response.Content.ReadAsStreamAsync(ct);
-        using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: ct);
-
-        var result = new List<ContainerInfo>();
-
-        foreach (var c in doc.RootElement.EnumerateArray())
-        {
-            string id = c.GetProperty("Id").GetString()!;
-
-            var names = c.GetProperty("Names");
-            string name = names.GetArrayLength() > 0
-                ? names[0].GetString()!.TrimStart('/')
-                : id[..12];
-
-            string state = c.GetProperty("State").GetString() ?? "";
-            string status = c.GetProperty("Status").GetString() ?? "";
-
-            string? project = null, service = null, number = null;
-
-            if (c.TryGetProperty("Labels", out var labels) && labels.ValueKind == JsonValueKind.Object)
-            {
-                project = Label(labels, ProjectLabel);
-                service = Label(labels, ServiceLabel);
-                number = Label(labels, NumberLabel);
-            }
-
-            result.Add(new ContainerInfo(id, name, state, status, project, service, number));
-        }
-
-        return result;
+        return await JsonDocument.ParseAsync(stream, cancellationToken: ct);
     }
 
     private static string? Label(JsonElement labels, string key) =>
@@ -100,11 +103,7 @@ public sealed partial class DockerClient : IDisposable
     /// <summary>Один ответ занимает ~1–2 с: Docker ждёт два цикла измерения, чтобы посчитать CPU.</summary>
     public async Task<ContainerStats> GetStatsAsync(string id, CancellationToken ct)
     {
-        using var response = await _http.GetAsync($"/containers/{id}/stats?stream=false", ct);
-        response.EnsureSuccessStatusCode();
-
-        await using var stream = await response.Content.ReadAsStreamAsync(ct);
-        using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: ct);
+        using var doc = await GetJsonAsync($"/containers/{id}/stats?stream=false", ct);
         var root = doc.RootElement;
 
         // CPU % = (cpu_delta / system_delta) * число_CPU * 100

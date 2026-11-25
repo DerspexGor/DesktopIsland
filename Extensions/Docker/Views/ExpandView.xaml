@@ -45,7 +45,7 @@
                 <Button
                     Style="{StaticResource SubtleButtonStyle}"
                     Width="32" Height="32" Padding="0"
-                    Visibility="{x:Bind Controller.ShowStop, Mode=OneWay}"
+                    Visibility="{x:Bind Controller.IsStopped, Mode=OneWay}"
                     ToolTipService.ToolTip="Stop Docker Desktop">
                     <FontIcon Glyph="&#xE71A;" FontSize="14" />
                     <Button.Flyout>
@@ -68,7 +68,7 @@
             Spacing="12"
             VerticalAlignment="Center"
             HorizontalAlignment="Center"
-            Visibility="{x:Bind Controller.ShowStopped, Mode=OneWay}">
+            Visibility="{x:Bind Controller.IsStopped, Mode=OneWay}">
             <FontIcon
                 Glyph="&#xE7B8;" FontSize="48"
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
@@ -87,7 +87,7 @@
             Grid.Row="1"
             VerticalScrollBarVisibility="Auto"
             HorizontalScrollBarVisibility="Disabled"
-            Visibility="{x:Bind Controller.ShowList, Mode=OneWay}">
+            Visibility="{x:Bind Controller.IsRunning, Mode=OneWay}">
 
             <ItemsControl ItemsSource="{x:Bind Controller.Projects}">
                 <ItemsControl.ItemsPanel>
