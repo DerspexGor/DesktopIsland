@@ -1,6 +1,7 @@
 ﻿using Microsoft.UI.Dispatching;
-using Windows.Media.Control;
+using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
+using Windows.Media.Control;
 
 namespace DesktopIsland.Extensions.Music;
 
@@ -8,6 +9,11 @@ public sealed partial class Controller : ObservableBase, IDisposable
 {
     private readonly DispatcherQueue _dispatcherQueue;
     private DispatcherQueueTimer? _positionTimer;
+    private INotificationSink? _notifications;
+    private string? _lastTrack;        // Title + Artist последнего известного трека
+    private bool _baselineReady;       // true после первой загрузки: до неё сигналов нет
+    private int _mediaVersion;
+    private bool _announcePending;
 
     private GlobalSystemMediaTransportControlsSessionManager? _manager;
     private GlobalSystemMediaTransportControlsSession? _session;
@@ -112,6 +118,7 @@ public sealed partial class Controller : ObservableBase, IDisposable
                 "MusicController must be created on the UI thread."
             );
     }
+    public void Attach(IExtensionHost host) => _notifications = host.Notifications;
 
     public async Task InitializeAsync()
     {
@@ -129,6 +136,8 @@ public sealed partial class Controller : ObservableBase, IDisposable
             _manager.SessionsChanged += OnSessionsChanged;
 
             await RefreshSessionAsync();
+
+            _baselineReady = true;
 
             _positionTimer = _dispatcherQueue.CreateTimer();
             _positionTimer.Interval = TimeSpan.FromMilliseconds(100);
@@ -256,53 +265,86 @@ public sealed partial class Controller : ObservableBase, IDisposable
     private async Task RefreshMediaPropertiesAsync()
     {
         var session = _session;
-
         if (session is null)
             return;
+
+        int version = ++_mediaVersion;
+        bool Stale() => version != _mediaVersion || !ReferenceEquals(_session, session);
+
+        string title = "Unknown title";
+        string artist = "";
+
+        void Done()
+        {
+            if (!Stale())
+                AnnounceTrack(title, artist, Cover);
+        }
 
         try
         {
             var properties = await session.TryGetMediaPropertiesAsync();
+            if (Stale()) return;
 
-            // За время загрузки могла смениться медиасессия.
-            if (!ReferenceEquals(_session, session))
-                return;
+            bool hasTitle = !string.IsNullOrWhiteSpace(properties.Title);
+            title = hasTitle ? properties.Title : "Unknown title";
+            artist = properties.Artist ?? "";
 
-            Title = string.IsNullOrWhiteSpace(properties.Title)
-                ? "Unknown title"
-                : properties.Title;
+            bool trackChanged = title != Title || artist != Artist;
 
-            Artist = properties.Artist ?? "";
+            Title = title;
+            Artist = artist;
 
-            Cover = null;
+            if (hasTitle)
+                TrackSeen(title, artist);
 
-            if (properties.Thumbnail is null)
-                return;
+            if (trackChanged)
+                Cover = null;
 
-            using var stream = await properties.Thumbnail.OpenReadAsync();
-
-            if (!ReferenceEquals(_session, session))
-                return;
-
-            var bitmap = new BitmapImage
+            for (int attempt = 0; ; attempt++)
             {
-                DecodePixelWidth = 256,
-                DecodePixelHeight = 256
-            };
+                if (properties.Thumbnail is not null)
+                {
+                    var bitmap = await LoadCoverAsync(properties.Thumbnail);
+                    if (Stale()) return;
+                    Cover = bitmap;
+                    Done();
+                    return;
+                }
 
-            await bitmap.SetSourceAsync(stream);
+                if (attempt >= 3)
+                {
+                    Done();               // обложки нет, шлём сигнал без неё
+                    return;
+                }
 
-            if (!ReferenceEquals(_session, session))
-                return;
+                await Task.Delay(500);
+                if (Stale()) return;
 
-            Cover = bitmap;
+                properties = await session.TryGetMediaPropertiesAsync();
+                if (Stale()) return;
+            }
         }
         catch
         {
+            if (Stale()) return;
             Cover = null;
+            Done();
         }
     }
 
+    private static async Task<BitmapImage> LoadCoverAsync(global::Windows.Storage.Streams.IRandomAccessStreamReference thumbnail)
+    {
+        using var stream = await thumbnail.OpenReadAsync();
+
+        var bitmap = new BitmapImage
+        {
+            DecodePixelWidth = 256,
+            DecodePixelHeight = 256
+        };
+
+        await bitmap.SetSourceAsync(stream);
+        return bitmap;
+    }
 
     private void UpdatePlaybackInfo()
     {
@@ -396,5 +438,56 @@ public sealed partial class Controller : ObservableBase, IDisposable
             _session.PlaybackInfoChanged -= OnPlaybackInfoChanged;
             _session.TimelinePropertiesChanged -= OnTimelinePropertiesChanged;
         }
+    }
+
+    private void NotifyTrackChanged(string title, string artist)
+    {
+        string key = $"{title}\u0001{artist}";
+        if (key == _lastTrack)
+            return;                       // обложка/свойства обновились, трек тот же
+
+        _lastTrack = key;
+
+        if (!_baselineReady)
+            return;                       // первая загрузка: просто запомнили
+
+        _notifications?.Post(new DockNotification(
+            Key: "track",
+            Title: title,
+            Subtitle: artist.Length > 0 ? artist : null,
+            Glyph: "\uE189",
+            Priority: NotificationPriority.Normal,
+            Mode: NotificationMode.Transient,
+            Duration: TimeSpan.FromSeconds(4)));
+    }
+
+    private void TrackSeen(string title, string artist)
+    {
+        string key = $"{title}\u0001{artist}";
+        if (key == _lastTrack)
+            return;
+
+        _lastTrack = key;
+
+        if (_baselineReady)
+            _announcePending = true;
+    }
+
+    private void AnnounceTrack(string title, string artist, ImageSource? cover)
+    {
+        if (!_announcePending)
+            return;
+
+        _announcePending = false;
+
+        _notifications?.Post(new DockNotification(
+            Key: "track",
+            Title: title,
+            Subtitle: artist.Length > 0 ? artist : null,
+            Glyph: "\uE189",
+            Priority: NotificationPriority.Normal,
+            Mode: NotificationMode.Transient,
+            Duration: TimeSpan.FromSeconds(4),
+            Image: cover));
     }
 }

@@ -6,10 +6,12 @@ public sealed partial class Extension : IExtension, IDisposable
 {
     private readonly Controller _controller = new();
     private bool _initialized;
+    public void Initialize(IExtensionHost host) => _controller.Attach(host);
 
     public string Id => "docker";
     public string Name => "Docker";
     public string Icon => "\uE7B8";
+    public bool HasAmbient => true;
 
     public FrameworkElement CreateDockView()
     {

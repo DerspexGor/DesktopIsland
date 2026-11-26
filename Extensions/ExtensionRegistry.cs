@@ -7,8 +7,9 @@ public static class ExtensionRegistry
         return
         [
             new Music.Extension(),
-            new Calendar.Extension(),
             new Docker.Extension(),
+            //new Music.Extension(),
+            new Calendar.Extension(),
         ];
     }
 }

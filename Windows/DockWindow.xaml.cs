@@ -73,7 +73,15 @@ public sealed partial class DockWindow : Window
         if (n is null)
             return;
 
+        bool hasImage = n.Image is not null;
+
         SignalIcon.Glyph = n.Glyph;
+        SignalIcon.Visibility = hasImage ? Visibility.Collapsed : Visibility.Visible;
+        SignalCoverBox.Visibility = hasImage ? Visibility.Visible : Visibility.Collapsed;
+        SignalCoverBox.Background = hasImage
+            ? new ImageBrush { ImageSource = n.Image, Stretch = Stretch.UniformToFill }
+            : null;
+
         SignalTitle.Text = n.Title;
         SignalSubtitle.Text = n.Subtitle ?? "";
         SignalSubtitle.Visibility = string.IsNullOrEmpty(n.Subtitle)

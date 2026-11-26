@@ -5,6 +5,7 @@ namespace DesktopIsland.Extensions.Docker;
 
 public sealed partial class Controller : ObservableBase, IDisposable
 {
+    private INotificationSink? _notifications;
     public enum EngineState { Unknown, Stopped, Starting, Running, Stopping }
     private EngineState _engineState = EngineState.Unknown;
     public bool IsEngineBusy => Engine is EngineState.Starting or EngineState.Stopping;
@@ -49,6 +50,8 @@ public sealed partial class Controller : ObservableBase, IDisposable
         _ = PollStatsAsync(_cts.Token);
         return Task.CompletedTask;
     }
+
+    public void Attach(IExtensionHost host) => _notifications = host.Notifications;
 
     /// <summary>Expand открыт: собираем CPU и память. Закрыт: не нагружаем Docker.</summary>
     public void SetStatsActive(bool active) => _statsActive = active;

@@ -13,6 +13,7 @@ public sealed partial class Extension : IExtension, IDisposable
     public string Name => "Music";
     public string Icon => "\uE189";
     public bool HasAmbient => true;
+    public void Initialize(IExtensionHost host) => _controller.Attach(host);
 
     private void EnsureInitialized()
     {

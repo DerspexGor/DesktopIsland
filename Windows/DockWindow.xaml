@@ -31,7 +31,14 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
-                <FontIcon x:Name="SignalIcon" FontSize="16" VerticalAlignment="Center" />
+                <Grid VerticalAlignment="Center">
+                    <FontIcon x:Name="SignalIcon" FontSize="16" />
+                    <Border
+                        x:Name="SignalCoverBox"
+                        Width="32" Height="32"
+                        CornerRadius="6"
+                        Visibility="Collapsed" />
+                </Grid>
 
                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
                     <TextBlock
