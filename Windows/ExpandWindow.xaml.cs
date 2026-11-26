@@ -8,6 +8,9 @@ namespace DesktopIsland.Windows;
 
 public sealed partial class ExpandWindow : Window
 {
+    private string? _initialExtensionId;
+    public string? SelectedExtensionId => 
+        (ExtensionNavigation.SelectedItem as IExtension)?.Id;
     private readonly Dictionary<IExtension, UIElement> _views = [];
     private bool _closed;
 
@@ -18,6 +21,7 @@ public sealed partial class ExpandWindow : Window
         WindowHelper.ConfigureOverlay(this);
 
         InitializeExtensions();
+
         AppWindow.MoveAndResize(WindowHelper.GetBottomLeftRect(
             this,
             IslandLayout.Width,
@@ -30,13 +34,24 @@ public sealed partial class ExpandWindow : Window
 
     private void InitializeExtensions()
     {
-        ExtensionNavigation.ItemsSource = App.Instance.Extensions;
+        var list = App.Instance.Extensions;
+        ExtensionNavigation.ItemsSource = list;
 
-        ExtensionNavigation.Loaded += (_, _) =>
-        {
-            if (App.Instance.Extensions.Count > 0)
-                ExtensionNavigation.SelectedIndex = 0;
-        };
+        if (list.Count == 0) return;
+
+        ExtensionNavigation.SelectedItem =
+            list.FirstOrDefault(e => e.Id == _initialExtensionId) ?? list[0];
+    }
+
+    public void SelectExtension(string id)
+    {
+        var extension = App.Instance.Extensions.FirstOrDefault(e => e.Id == id);
+        if (extension is null) return;
+
+        if (ExtensionNavigation.IsLoaded)
+            ExtensionNavigation.SelectedItem = extension;
+        else
+            _initialExtensionId = id;   // окно только что создано, Loaded ещё не было
     }
 
     private void OnExtensionSelectionChanged(object sender, SelectionChangedEventArgs e)

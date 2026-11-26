@@ -5,14 +5,68 @@
     Title="DesktopIsland">
 
     <Border
-        Tapped="OnDockTapped"
-        Background="Transparent"
-        CornerRadius="8"
-        Padding="6,0">
+    Tapped="OnDockTapped"
+    PointerEntered="OnDockPointerEntered"
+    PointerExited="OnDockPointerExited"
+    Background="Transparent"
+    CornerRadius="8"
+    Padding="6,0">
 
-        <ContentControl
+        <Grid>
+            <!-- Ambient -->
+            <ContentControl
             x:Name="DockContent"
             HorizontalContentAlignment="Stretch"
             VerticalContentAlignment="Stretch" />
+
+            <!-- Signal -->
+            <Grid
+            x:Name="SignalPanel"
+            Visibility="Collapsed"
+            ColumnSpacing="8"
+            VerticalAlignment="Center">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <FontIcon x:Name="SignalIcon" FontSize="16" VerticalAlignment="Center" />
+
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock
+                    x:Name="SignalTitle"
+                    Style="{StaticResource CaptionTextBlockStyle}"
+                    FontWeight="SemiBold"
+                    TextTrimming="CharacterEllipsis"
+                    MaxLines="1" />
+                    <TextBlock
+                    x:Name="SignalSubtitle"
+                    Style="{StaticResource CaptionTextBlockStyle}"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    TextTrimming="CharacterEllipsis"
+                    MaxLines="1" />
+                    <ProgressBar
+                    x:Name="SignalProgress"
+                    Minimum="0" Maximum="1"
+                    Margin="0,2,0,0"
+                    Visibility="Collapsed" />
+                </StackPanel>
+
+                <Border
+                x:Name="ExtraBadge"
+                Grid.Column="2"
+                Visibility="Collapsed"
+                VerticalAlignment="Center"
+                CornerRadius="8"
+                Padding="6,1"
+                Background="{ThemeResource AccentFillColorDefaultBrush}">
+                    <TextBlock
+                    x:Name="ExtraText"
+                    FontSize="10"
+                    Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}" />
+                </Border>
+            </Grid>
+        </Grid>
     </Border>
 </Window>

@@ -59,7 +59,7 @@ public sealed partial class SettingsWindow : Window
         };
     }
 
-    private static FrameworkElement CreatePage(string title, string description)
+    private static StackPanel CreatePage(string title, string description)
     {
         return new StackPanel
         {

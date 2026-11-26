@@ -68,7 +68,18 @@ public sealed partial class WindowManager
 
     // ───────────── Expand ─────────────
 
-    public void ShowExpand() => GetOrCreateExpandWindow().Activate();
+    public void ShowExpand(string? extensionId = null)
+    {
+        var window = GetOrCreateExpandWindow();
+
+        if (extensionId is not null)
+            window.SelectExtension(extensionId);
+
+        window.Activate();
+    }
+
+    public bool IsExpandShowing(string extensionId) => 
+        _expandWindow?.SelectedExtensionId == extensionId;
 
     public void ToggleExpand()
     {

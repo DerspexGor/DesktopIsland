@@ -7,6 +7,10 @@ public sealed partial class Controller : ObservableBase, IDisposable
 {
     public enum EngineState { Unknown, Stopped, Starting, Running, Stopping }
     private EngineState _engineState = EngineState.Unknown;
+    public bool IsEngineBusy => Engine is EngineState.Starting or EngineState.Stopping;
+    public bool ShowStart => Engine is EngineState.Stopped or EngineState.Unknown;
+    public bool IsRunning => Engine == EngineState.Running;
+    public bool IsStopped => Engine == EngineState.Stopped;
 
     public EngineState Engine
     {
@@ -20,10 +24,6 @@ public sealed partial class Controller : ObservableBase, IDisposable
             OnPropertyChanged(nameof(IsStopped));
         }
     }
-    public bool IsEngineBusy => Engine is EngineState.Starting or EngineState.Stopping;
-    public bool ShowStart => Engine is EngineState.Stopped or EngineState.Unknown;
-    public bool IsRunning => Engine == EngineState.Running;
-    public bool IsStopped => Engine == EngineState.Stopped;
 
     private static readonly TimeSpan ListInterval = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan StatsInterval = TimeSpan.FromSeconds(3);

@@ -11,6 +11,7 @@ namespace DesktopIsland.Windows;
 public sealed partial class DockWindow : Window
 {
     private readonly DispatcherQueueTimer _timer;
+    private readonly NotificationHub _hub = App.Instance.Notifications;
 
     public DockWindow()
     {
@@ -18,7 +19,9 @@ public sealed partial class DockWindow : Window
 
         AppWindow.Closing += (_, args) => args.Cancel = true; // окно только скрывается
 
-        DockContent.Content = App.Instance.Extensions.FirstOrDefault()?.CreateDockView();
+        DockContent.Content = App.Instance.AmbientExtension?.CreateDockView();
+        _hub.Changed += OnSignalsChanged;
+        Closed += (_, _) => _hub.Changed -= OnSignalsChanged;
         SystemBackdrop = new TransparentTintBackdrop();
 
         // Порядок как в проверенном тесте: сначала Activate, потом встраивание
@@ -53,6 +56,36 @@ public sealed partial class DockWindow : Window
             element = VisualTreeHelper.GetParent(element);
         }
 
-        App.Instance.WindowManager.ToggleExpand();
+        if (_hub.Current?.OnClick is { } click)
+            click();
+        else
+            App.Instance.WindowManager.ToggleExpand();
     }
+
+    private void OnSignalsChanged()
+    {
+        var n = _hub.Current;
+        bool has = n is not null;
+
+        SignalPanel.Visibility = has ? Visibility.Visible : Visibility.Collapsed;
+        DockContent.Visibility = has ? Visibility.Collapsed : Visibility.Visible;
+
+        if (n is null)
+            return;
+
+        SignalIcon.Glyph = n.Glyph;
+        SignalTitle.Text = n.Title;
+        SignalSubtitle.Text = n.Subtitle ?? "";
+        SignalSubtitle.Visibility = string.IsNullOrEmpty(n.Subtitle)
+            ? Visibility.Collapsed : Visibility.Visible;
+
+        SignalProgress.Visibility = n.Progress is null ? Visibility.Collapsed : Visibility.Visible;
+        SignalProgress.Value = n.Progress ?? 0;
+
+        ExtraBadge.Visibility = _hub.ExtraCount > 0 ? Visibility.Visible : Visibility.Collapsed;
+        ExtraText.Text = $"+{_hub.ExtraCount}";
+    }
+
+    private void OnDockPointerEntered(object sender, PointerRoutedEventArgs e) => _hub.Pause();
+    private void OnDockPointerExited(object sender, PointerRoutedEventArgs e) => _hub.Resume();
 }

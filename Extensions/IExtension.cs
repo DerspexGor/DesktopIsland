@@ -8,6 +8,10 @@ public interface IExtension
     string Name { get; }
     string Icon { get; }
 
+    bool HasAmbient => false;
+
+    NotificationPriority MaxPriority => NotificationPriority.Normal;
+    void Initialize(IExtensionHost host) { }
     FrameworkElement? CreateDockView();
     FrameworkElement CreateExpandView();
 }
