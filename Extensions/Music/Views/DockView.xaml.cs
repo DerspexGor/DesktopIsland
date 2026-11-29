@@ -1,27 +1,24 @@
-﻿
-using DesktopIsland.Extensions.Music;
-using Microsoft.UI.Xaml;
+﻿using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media.Animation;
 
 namespace DesktopIsland.Extensions.Music.Views;
 
 public sealed partial class DockView : UserControl
 {
-    private readonly Controller _controller;
+    public Controller Controller { get; }
 
     public DockView(Controller controller)
     {
+        Controller = controller;
         InitializeComponent();
-
-        _controller = controller;
-        DataContext = controller;
     }
 
     private async void OnPlayPauseClicked(
         object sender,
         RoutedEventArgs e)
     {
-        await _controller.TogglePlayPauseAsync();
+        await Controller.TogglePlayPauseAsync();
     }
 
 
@@ -29,14 +26,13 @@ public sealed partial class DockView : UserControl
         object sender,
         RoutedEventArgs e)
     {
-        await _controller.PreviousAsync();
+        await Controller.PreviousAsync();
     }
 
     private async void OnNextClicked(
         object sender,
         RoutedEventArgs e)
     {
-        await _controller.NextAsync();
+        await Controller.NextAsync();
     }
-
 }

@@ -1,6 +1,5 @@
 ﻿using DesktopIsland.Windows;
 using Microsoft.UI.Xaml;
-using System.Runtime.InteropServices;
 using WinRT.Interop;
 
 namespace DesktopIsland.Services;
@@ -11,6 +10,7 @@ public sealed partial class WindowManager
     private ExpandWindow? _expandWindow;
     private SettingsWindow? _settingsWindow;
     private bool _isDockVisible;
+    private bool _isExpandVisible;
 
 
     // AppWindow у встроенного в панель окна недоступен, поэтому видимость храним сами
@@ -75,16 +75,28 @@ public sealed partial class WindowManager
         if (extensionId is not null)
             window.SelectExtension(extensionId);
 
+        WindowHelper.SetVisible(window, true);
+        _isExpandVisible = true;
+
         window.Activate();
     }
 
-    public bool IsExpandShowing(string extensionId) => 
+    public void HideExpand()
+    {
+        if (_expandWindow is null || !_isExpandVisible)
+            return;
+
+        WindowHelper.SetVisible(_expandWindow, false);
+        _isExpandVisible = false;
+    }
+
+    public bool IsExpandShowing(string extensionId) =>
         _expandWindow?.SelectedExtensionId == extensionId;
 
     public void ToggleExpand()
     {
-        if (_expandWindow is not null)
-            _expandWindow.Close();
+        if (_isExpandVisible)
+            HideExpand();
         else
             ShowExpand();
     }
@@ -99,7 +111,10 @@ public sealed partial class WindowManager
             window.Closed += (_, _) =>
             {
                 if (ReferenceEquals(_expandWindow, window))
+                {
                     _expandWindow = null;
+                    _isExpandVisible = false;
+                }
             };
         }
 
@@ -126,18 +141,7 @@ public sealed partial class WindowManager
     }
 
     // ───────────── Фокус ─────────────
-
-    [LibraryImport("user32.dll")]
-    private static partial IntPtr GetForegroundWindow();
-
-    public bool IsIslandForeground()
-    {
-        IntPtr foreground = GetForegroundWindow();
-
-        return IsForeground(_dockWindow, foreground)
-            || IsForeground(_expandWindow, foreground);
-    }
-
-    private static bool IsForeground(Window? window, IntPtr foreground) =>
-        window is not null && WindowNative.GetWindowHandle(window) == foreground;
+    public bool IsIslandForeground() =>
+        (_dockWindow is not null && WindowHelper.IsForeground(_dockWindow))
+        || (_expandWindow is not null && WindowHelper.IsForeground(_expandWindow));
 }

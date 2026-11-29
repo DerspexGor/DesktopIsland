@@ -17,7 +17,7 @@ public static class DockerEngine
             CreateNoWindow = true,
             UseShellExecute = false,
             RedirectStandardError = true
-        }) ?? throw new InvalidOperationException("docker не запустился");
+        }) ?? throw new InvalidOperationException("docker process failed to start");
 
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         cts.CancelAfter(Timeout);

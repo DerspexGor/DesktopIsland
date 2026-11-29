@@ -12,6 +12,6 @@ public interface IExtension
 
     NotificationPriority MaxPriority => NotificationPriority.Normal;
     void Initialize(IExtensionHost host) { }
-    FrameworkElement? CreateDockView();
+    FrameworkElement? CreateDockView() => null;
     FrameworkElement CreateExpandView();
 }

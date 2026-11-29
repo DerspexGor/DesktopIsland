@@ -1,8 +1,6 @@
 ﻿using DesktopIsland.Extensions;
 using DesktopIsland.Services;
-using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
-using Windows.UI.Notifications;
 
 namespace DesktopIsland;
 

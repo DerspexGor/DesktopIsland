@@ -1,6 +1,8 @@
 ﻿using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
+using System.Diagnostics;
+using Windows.Foundation;
 using Windows.Media.Control;
 
 namespace DesktopIsland.Extensions.Music;
@@ -8,15 +10,22 @@ namespace DesktopIsland.Extensions.Music;
 public sealed partial class Controller : ObservableBase, IDisposable
 {
     private readonly DispatcherQueue _dispatcherQueue;
-    private DispatcherQueueTimer? _positionTimer;
+    private readonly DispatcherQueueTimer? _positionTimer;
     private INotificationSink? _notifications;
     private string? _lastTrack;        // Title + Artist последнего известного трека
     private bool _baselineReady;       // true после первой загрузки: до неё сигналов нет
     private int _mediaVersion;
     private bool _announcePending;
+    private bool _expandActive;        // Expand на экране: только тогда нужна позиция
+
 
     private GlobalSystemMediaTransportControlsSessionManager? _manager;
     private GlobalSystemMediaTransportControlsSession? _session;
+
+    // Точка отсчёта: позиция в момент _anchorTime. Текущая позиция считается от неё.
+    private TimeSpan _anchorPosition;
+    private DateTimeOffset _anchorTime = DateTimeOffset.UtcNow;
+    private double _playbackRate = 1.0;
 
     private string _title = "Nothing playing";
     private string _artist = "";
@@ -24,7 +33,6 @@ public sealed partial class Controller : ObservableBase, IDisposable
     private TimeSpan _duration;
     private bool _isPlaying;
     private bool _isAvailable;
-    private bool _initialized;
     private BitmapImage? _cover;
 
     public string Title
@@ -81,6 +89,7 @@ public sealed partial class Controller : ObservableBase, IDisposable
                 return;
 
             OnPropertyChanged(nameof(PlaybackGlyph));
+            UpdatePositionTimer();
         }
     }
 
@@ -115,18 +124,22 @@ public sealed partial class Controller : ObservableBase, IDisposable
     {
         _dispatcherQueue = DispatcherQueue.GetForCurrentThread()
             ?? throw new InvalidOperationException(
-                "MusicController must be created on the UI thread."
+                "Music.Controller must be created on the UI thread."
             );
+
+        _positionTimer = _dispatcherQueue.CreateTimer();
+        _positionTimer.Interval = TimeSpan.FromMilliseconds(100);
+        _positionTimer.Tick += (_, _) => SyncPosition();
     }
-    public void Attach(IExtensionHost host) => _notifications = host.Notifications;
 
-    public async Task InitializeAsync()
+    public void Start(IExtensionHost host)
     {
-        if (_initialized)
-            return;
+        _notifications = host.Notifications;
+        _ = InitializeAsync();
+    }
 
-        _initialized = true;
-
+    private async Task InitializeAsync()
+    {
         try
         {
             _manager =
@@ -138,24 +151,33 @@ public sealed partial class Controller : ObservableBase, IDisposable
             await RefreshSessionAsync();
 
             _baselineReady = true;
-
-            _positionTimer = _dispatcherQueue.CreateTimer();
-            _positionTimer.Interval = TimeSpan.FromMilliseconds(100);
-            _positionTimer.Tick += (_, _) => UpdatePosition();
-            _positionTimer.Start();
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"Music init failed: {ex}");
+            Debug.WriteLine($"Music init failed: {ex}");
             IsAvailable = false;
             Title = "Music unavailable";
         }
     }
 
-    private void UpdatePosition()
+    /// <summary>Expand на экране: таймер позиции работает только пока он виден и трек играет.</summary>
+    public void SetExpandActive(bool active)
     {
-        if (_isPlaying)
+        _expandActive = active;
+        UpdatePositionTimer();
+    }
+
+    private void UpdatePositionTimer()
+    {
+        if (_expandActive && _isPlaying)
+        {
             SyncPosition();
+            _positionTimer.Start();
+        }
+        else
+        {
+            _positionTimer.Stop();
+        }
     }
 
     /// <summary>Считает текущую позицию от точки отсчёта.</summary>
@@ -200,23 +222,24 @@ public sealed partial class Controller : ObservableBase, IDisposable
 
         var session = _manager.GetCurrentSession();
 
-        if (!ReferenceEquals(_session, session))
+        // Та же сессия (например, SessionsChanged из-за чужого плеера): ничего не изменилось
+        if (ReferenceEquals(_session, session))
+            return;
+
+        if (_session is not null)
         {
-            if (_session is not null)
-            {
-                _session.MediaPropertiesChanged -= OnMediaPropertiesChanged;
-                _session.PlaybackInfoChanged -= OnPlaybackInfoChanged;
-                _session.TimelinePropertiesChanged -= OnTimelinePropertiesChanged;
-            }
+            _session.MediaPropertiesChanged -= OnMediaPropertiesChanged;
+            _session.PlaybackInfoChanged -= OnPlaybackInfoChanged;
+            _session.TimelinePropertiesChanged -= OnTimelinePropertiesChanged;
+        }
 
-            _session = session;
+        _session = session;
 
-            if (_session is not null)
-            {
-                _session.MediaPropertiesChanged += OnMediaPropertiesChanged;
-                _session.PlaybackInfoChanged += OnPlaybackInfoChanged;
-                _session.TimelinePropertiesChanged += OnTimelinePropertiesChanged;
-            }
+        if (_session is not null)
+        {
+            _session.MediaPropertiesChanged += OnMediaPropertiesChanged;
+            _session.PlaybackInfoChanged += OnPlaybackInfoChanged;
+            _session.TimelinePropertiesChanged += OnTimelinePropertiesChanged;
         }
 
         if (_session is null)
@@ -324,8 +347,9 @@ public sealed partial class Controller : ObservableBase, IDisposable
                 if (Stale()) return;
             }
         }
-        catch
+        catch (Exception ex)
         {
+            Debug.WriteLine($"Music properties failed: {ex.Message}");
             if (Stale()) return;
             Cover = null;
             Done();
@@ -336,11 +360,8 @@ public sealed partial class Controller : ObservableBase, IDisposable
     {
         using var stream = await thumbnail.OpenReadAsync();
 
-        var bitmap = new BitmapImage
-        {
-            DecodePixelWidth = 256,
-            DecodePixelHeight = 256
-        };
+        // Только ширина: высота подстроится, пропорции обложки не искажаются
+        var bitmap = new BitmapImage { DecodePixelWidth = 256 };
 
         await bitmap.SetSourceAsync(stream);
         return bitmap;
@@ -370,11 +391,6 @@ public sealed partial class Controller : ObservableBase, IDisposable
         }
     }
 
-    // Точка отсчёта: позиция в момент _anchorTime. Текущая позиция считается от неё.
-    private TimeSpan _anchorPosition;
-    private DateTimeOffset _anchorTime = DateTimeOffset.UtcNow;
-    private double _playbackRate = 1.0;
-
     private void UpdateTimeline()
     {
         if (_session is null)
@@ -382,7 +398,8 @@ public sealed partial class Controller : ObservableBase, IDisposable
 
         var timeline = _session.GetTimelineProperties();
 
-        Duration = timeline.EndTime - timeline.StartTime;
+        var duration = timeline.EndTime - timeline.StartTime;
+        Duration = duration > TimeSpan.Zero ? duration : TimeSpan.Zero;
 
         // Позиция из системы относится к LastUpdatedTime, а не к "сейчас"
         var reportedAt = timeline.LastUpdatedTime;
@@ -398,28 +415,29 @@ public sealed partial class Controller : ObservableBase, IDisposable
         SyncPosition();
     }
 
-    public async Task PreviousAsync()
-    {
-        if (_session is not null)
-            await _session.TrySkipPreviousAsync();
-    }
+    public Task PreviousAsync() => SendAsync(s => s.TrySkipPreviousAsync());
 
-    public async Task NextAsync()
-    {
-        if (_session is not null)
-            await _session.TrySkipNextAsync();
-    }
+    public Task NextAsync() => SendAsync(s => s.TrySkipNextAsync());
 
-    public async Task TogglePlayPauseAsync()
-    {
-        if (_session is not null)
-            await _session.TryTogglePlayPauseAsync();
-    }
+    public Task TogglePlayPauseAsync() => SendAsync(s => s.TryTogglePlayPauseAsync());
 
-    public async Task StopAsync()
+    public Task StopAsync() => SendAsync(s => s.TryStopAsync());
+
+    // Сессия могла закрыться между кликом и вызовом; исключение из async void-обработчика уронило бы приложение
+    private async Task SendAsync(
+        Func<GlobalSystemMediaTransportControlsSession, IAsyncOperation<bool>> command)
     {
-        if (_session is not null)
-            await _session.TryStopAsync();
+        if (_session is not { } session)
+            return;
+
+        try
+        {
+            await command(session);
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"Music command failed: {ex.Message}");
+        }
     }
 
     public void Dispose()
@@ -438,27 +456,6 @@ public sealed partial class Controller : ObservableBase, IDisposable
             _session.PlaybackInfoChanged -= OnPlaybackInfoChanged;
             _session.TimelinePropertiesChanged -= OnTimelinePropertiesChanged;
         }
-    }
-
-    private void NotifyTrackChanged(string title, string artist)
-    {
-        string key = $"{title}\u0001{artist}";
-        if (key == _lastTrack)
-            return;                       // обложка/свойства обновились, трек тот же
-
-        _lastTrack = key;
-
-        if (!_baselineReady)
-            return;                       // первая загрузка: просто запомнили
-
-        _notifications?.Post(new DockNotification(
-            Key: "track",
-            Title: title,
-            Subtitle: artist.Length > 0 ? artist : null,
-            Glyph: "\uE189",
-            Priority: NotificationPriority.Normal,
-            Mode: NotificationMode.Transient,
-            Duration: TimeSpan.FromSeconds(4)));
     }
 
     private void TrackSeen(string title, string artist)

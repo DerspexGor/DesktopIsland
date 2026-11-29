@@ -4,76 +4,89 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     Title="DesktopIsland">
 
-    <Border
-    Tapped="OnDockTapped"
-    PointerEntered="OnDockPointerEntered"
-    PointerExited="OnDockPointerExited"
-    Background="Transparent"
-    CornerRadius="8"
-    Padding="6,0">
+    <Grid
+        PointerEntered="OnDockPointerEntered"
+        PointerExited="OnDockPointerExited">
+        
+        <!-- Подсветка при наведении: на весь Dock, без учёта Padding -->
+        <Border
+            x:Name="HoverBackground"
+            CornerRadius="8"
+            Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+            IsHitTestVisible="False"
+            Opacity="0" />
 
-        <Grid>
-            <!-- Ambient -->
-            <ContentControl
-            x:Name="DockContent"
-            HorizontalContentAlignment="Stretch"
-            VerticalContentAlignment="Stretch" />
+        <Border
+            Tapped="OnDockTapped"
+            Background="Transparent"
+            CornerRadius="8"
+            Padding="6,0">
 
-            <!-- Signal -->
-            <Grid
-            x:Name="SignalPanel"
-            Visibility="Collapsed"
-            ColumnSpacing="8"
-            VerticalAlignment="Center">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
+            <Grid>
+                <!-- Ambient -->
+                <ContentControl
+                    x:Name="DockContent"
+                    HorizontalContentAlignment="Stretch"
+                    VerticalContentAlignment="Stretch" />
 
-                <Grid VerticalAlignment="Center">
-                    <FontIcon x:Name="SignalIcon" FontSize="16" />
+                <!-- Signal -->
+                <Grid
+                    x:Name="SignalPanel"
+                    Visibility="Collapsed"
+                    ColumnSpacing="8"
+                    VerticalAlignment="Center">
+
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <Grid VerticalAlignment="Center">
+                        <FontIcon x:Name="SignalIcon" FontSize="16" />
+                        <Border
+                            x:Name="SignalCoverBox"
+                            Width="32" Height="32"
+                            CornerRadius="6"
+                            Visibility="Collapsed" />
+                    </Grid>
+
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock
+                            x:Name="SignalTitle"
+                            Style="{StaticResource CaptionTextBlockStyle}"
+                            FontWeight="SemiBold"
+                            TextTrimming="CharacterEllipsis"
+                            MaxLines="1" />
+                        <TextBlock
+                            x:Name="SignalSubtitle"
+                            Style="{StaticResource CaptionTextBlockStyle}"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            TextTrimming="CharacterEllipsis"
+                            MaxLines="1" />
+                        <ProgressBar
+                            x:Name="SignalProgress"
+                            Minimum="0" Maximum="1"
+                            Margin="0,2,0,0"
+                            Visibility="Collapsed" />
+                    </StackPanel>
+
                     <Border
-                        x:Name="SignalCoverBox"
-                        Width="32" Height="32"
-                        CornerRadius="6"
-                        Visibility="Collapsed" />
+                        x:Name="ExtraBadge"
+                        Grid.Column="2"
+                        Visibility="Collapsed"
+                        VerticalAlignment="Center"
+                        CornerRadius="8"
+                        Padding="6,1"
+                        Background="{ThemeResource AccentFillColorDefaultBrush}">
+
+                        <TextBlock
+                            x:Name="ExtraText"
+                            FontSize="10"
+                            Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}" />
+                    </Border>
                 </Grid>
-
-                <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                    <TextBlock
-                    x:Name="SignalTitle"
-                    Style="{StaticResource CaptionTextBlockStyle}"
-                    FontWeight="SemiBold"
-                    TextTrimming="CharacterEllipsis"
-                    MaxLines="1" />
-                    <TextBlock
-                    x:Name="SignalSubtitle"
-                    Style="{StaticResource CaptionTextBlockStyle}"
-                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                    TextTrimming="CharacterEllipsis"
-                    MaxLines="1" />
-                    <ProgressBar
-                    x:Name="SignalProgress"
-                    Minimum="0" Maximum="1"
-                    Margin="0,2,0,0"
-                    Visibility="Collapsed" />
-                </StackPanel>
-
-                <Border
-                x:Name="ExtraBadge"
-                Grid.Column="2"
-                Visibility="Collapsed"
-                VerticalAlignment="Center"
-                CornerRadius="8"
-                Padding="6,1"
-                Background="{ThemeResource AccentFillColorDefaultBrush}">
-                    <TextBlock
-                    x:Name="ExtraText"
-                    FontSize="10"
-                    Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}" />
-                </Border>
             </Grid>
-        </Grid>
-    </Border>
+        </Border>
+    </Grid>
 </Window>

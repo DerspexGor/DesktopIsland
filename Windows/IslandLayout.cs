@@ -3,12 +3,12 @@
 public static class IslandLayout
 {
     // Expand
-    public const double Width = 380;
+    public const double ExpandWidth = 380;
     public const double ExpandHeight = 460;
-    public const double Margin = 20;
+    public const double ExpandMargin = 20;
 
-    // Виджет в панели задач
-    public const double WidgetLeft = 20;
-    public const double WidgetWidth = 300;
-    public const double WidgetVerticalMargin = 4;
+    // Dock: виджет в панели задач
+    public const double DockLeft = 20;
+    public const double DockWidth = 300;
+    public const double DockVerticalMargin = 4;
 }

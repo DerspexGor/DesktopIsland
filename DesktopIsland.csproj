@@ -62,9 +62,6 @@
     </Page>
   </ItemGroup>
   <ItemGroup>
-    <Page Update="Extensions\Calendar\Views\DockView.xaml">
-      <Generator>MSBuild:Compile</Generator>
-    </Page>
     <Page Update="Extensions\Calendar\Views\ExpandView.xaml">
       <Generator>MSBuild:Compile</Generator>
     </Page>

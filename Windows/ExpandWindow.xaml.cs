@@ -1,6 +1,5 @@
 using DesktopIsland.Extensions;
 using DesktopIsland.Services;
-using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
@@ -8,8 +7,7 @@ namespace DesktopIsland.Windows;
 
 public sealed partial class ExpandWindow : Window
 {
-    private string? _initialExtensionId;
-    public string? SelectedExtensionId => 
+    public string? SelectedExtensionId =>
         (ExtensionNavigation.SelectedItem as IExtension)?.Id;
     private readonly Dictionary<IExtension, UIElement> _views = [];
     private bool _closed;
@@ -24,9 +22,9 @@ public sealed partial class ExpandWindow : Window
 
         AppWindow.MoveAndResize(WindowHelper.GetBottomLeftRect(
             this,
-            IslandLayout.Width,
+            IslandLayout.ExpandWidth,
             IslandLayout.ExpandHeight,
-            IslandLayout.Margin));
+            IslandLayout.ExpandMargin));
 
         Activated += OnWindowActivated;
         Closed += OnClosed;
@@ -39,8 +37,7 @@ public sealed partial class ExpandWindow : Window
 
         if (list.Count == 0) return;
 
-        ExtensionNavigation.SelectedItem =
-            list.FirstOrDefault(e => e.Id == _initialExtensionId) ?? list[0];
+        ExtensionNavigation.SelectedItem = list[0];
     }
 
     public void SelectExtension(string id)
@@ -48,10 +45,7 @@ public sealed partial class ExpandWindow : Window
         var extension = App.Instance.Extensions.FirstOrDefault(e => e.Id == id);
         if (extension is null) return;
 
-        if (ExtensionNavigation.IsLoaded)
-            ExtensionNavigation.SelectedItem = extension;
-        else
-            _initialExtensionId = id;   // окно только что создано, Loaded ещё не было
+        ExtensionNavigation.SelectedItem = extension;
     }
 
     private void OnExtensionSelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -80,14 +74,12 @@ public sealed partial class ExpandWindow : Window
             return;
 
         if (!App.Instance.WindowManager.IsIslandForeground())
-            Close();
+            App.Instance.WindowManager.HideExpand();
     }
 
     private void OnClosed(object sender, WindowEventArgs args)
     {
         _closed = true;
-        Activated -= OnWindowActivated;
-        Closed -= OnClosed;
 
         ExtensionContent.Content = null;
         _views.Clear();

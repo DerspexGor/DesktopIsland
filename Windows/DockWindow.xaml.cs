@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Animation;
 using WinUIEx;
 
 namespace DesktopIsland.Windows;
@@ -12,6 +13,7 @@ public sealed partial class DockWindow : Window
 {
     private readonly DispatcherQueueTimer _timer;
     private readonly NotificationHub _hub = App.Instance.Notifications;
+    private Storyboard? _hoverStoryboard;
 
     public DockWindow()
     {
@@ -38,9 +40,9 @@ public sealed partial class DockWindow : Window
     private void PlaceInTaskbar(bool show = false) =>
         WindowHelper.PlaceInTaskbar(
             this,
-            IslandLayout.WidgetLeft,
-            IslandLayout.WidgetWidth,
-            IslandLayout.WidgetVerticalMargin,
+            IslandLayout.DockLeft,
+            IslandLayout.DockWidth,
+            IslandLayout.DockVerticalMargin,
             show);
 
     // Клик по виджету раскрывает остров, но не по кнопкам внутри него
@@ -94,6 +96,34 @@ public sealed partial class DockWindow : Window
         ExtraText.Text = $"+{_hub.ExtraCount}";
     }
 
-    private void OnDockPointerEntered(object sender, PointerRoutedEventArgs e) => _hub.Pause();
-    private void OnDockPointerExited(object sender, PointerRoutedEventArgs e) => _hub.Resume();
+    private void AnimateHover(double opacity)
+    {
+        _hoverStoryboard?.Stop();
+
+        var animation = new DoubleAnimation
+        {
+            To = opacity,
+            Duration = TimeSpan.FromMilliseconds(180),
+            EnableDependentAnimation = true
+        };
+
+        Storyboard.SetTarget(animation, HoverBackground);
+        Storyboard.SetTargetProperty(animation, "Opacity");
+
+        _hoverStoryboard = new Storyboard();
+        _hoverStoryboard.Children.Add(animation);
+        _hoverStoryboard.Begin();
+    }
+
+    private void OnDockPointerEntered(object sender, PointerRoutedEventArgs e)
+    {
+        AnimateHover(1);
+        _hub.Pause();
+    }
+
+    private void OnDockPointerExited(object sender, PointerRoutedEventArgs e)
+    {
+        AnimateHover(0);
+        _hub.Resume();
+    }
 }

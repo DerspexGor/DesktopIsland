@@ -8,7 +8,6 @@ public static class ExtensionRegistry
         [
             new Music.Extension(),
             new Docker.Extension(),
-            //new Music.Extension(),
             new Calendar.Extension(),
         ];
     }

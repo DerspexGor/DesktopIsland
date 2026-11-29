@@ -1,8 +1,6 @@
-﻿
-using DesktopIsland.Services;
+﻿using DesktopIsland.Services;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Windows.Graphics;
 
 namespace DesktopIsland.Windows;
 
