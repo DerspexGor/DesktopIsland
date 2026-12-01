@@ -61,6 +61,7 @@ public sealed partial class ExpandWindow : Window
         }
 
         ExtensionContent.Content = view;
+        App.Instance.WindowManager.NotifyExpandChanged();
     }
 
     private async void OnWindowActivated(object sender, WindowActivatedEventArgs args)

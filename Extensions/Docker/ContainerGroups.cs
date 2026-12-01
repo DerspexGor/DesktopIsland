@@ -15,13 +15,21 @@ public sealed class ContainerGroups
     public IEnumerable<ContainerItem> Running => _containers.Values.Where(c => c.IsRunning);
 
     /// <summary>Приводит коллекции в соответствие со списком от Docker, не пересоздавая элементы.</summary>
-    public void Apply(List<ContainerInfo> list)
+    public List<ContainerExit> Apply(List<ContainerInfo> list)
     {
+        var exits = new List<ContainerExit>();
+
         foreach (var info in list)
         {
             if (_containers.TryGetValue(info.Id, out var item))
             {
+                bool wasRunning = item.IsRunning;
                 item.Update(info);
+
+                // paused и restarting падением не считаем
+                if (wasRunning && (info.State is "exited" or "dead"))
+                    exits.Add(new ContainerExit(info.Id, item.Name, ParseExitCode(info.Status)));
+
                 continue;
             }
 
@@ -48,6 +56,19 @@ public sealed class ContainerGroups
 
         foreach (var project in Projects)
             project.NotifyChanged();
+
+        return exits;
+    }
+
+    /// <summary>"Exited (137) 5 seconds ago" → 137.</summary>
+    private static int? ParseExitCode(string status)
+    {
+        int open = status.IndexOf('(');
+        int close = open < 0 ? -1 : status.IndexOf(')', open);
+
+        return close > open && int.TryParse(status.AsSpan(open + 1, close - open - 1), out int code)
+            ? code
+            : null;
     }
 
     private ProjectItem GetProject(string name)

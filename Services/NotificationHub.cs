@@ -4,14 +4,14 @@ using Microsoft.UI.Dispatching;
 namespace DesktopIsland.Services;
 
 /// <summary>Арбитраж сигналов Dock. Только логика, без UI. Работает на UI-потоке.</summary>
-public sealed class NotificationHub : INotificationSink
+public sealed class NotificationHub
 {
     private const int MaxQueue = 5;
     private static readonly TimeSpan DefaultDuration = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan SoftPersistentDuration = TimeSpan.FromSeconds(10);
 
     private sealed record Entry(DockNotification Item, long Seq);
-
+    
     private readonly DispatcherQueueTimer _timer;
     private readonly List<Entry> _persistent = [];
     private readonly List<Entry> _queue = [];
@@ -94,6 +94,28 @@ public sealed class NotificationHub : INotificationSink
         {
             Advance();
             return;
+        }
+
+        if (changed)
+            Changed?.Invoke();
+    }
+
+    /// <summary>Снимает сигналы, чей Key начинается с prefix. persistentOnly: только Persistent.</summary>
+    public void WithdrawPrefix(string prefix, bool persistentOnly = false)
+    {
+        bool Match(Entry e) => e.Item.Key.StartsWith(prefix, StringComparison.Ordinal);
+
+        bool changed = _persistent.RemoveAll(Match) > 0;
+
+        if (!persistentOnly)
+        {
+            changed |= _queue.RemoveAll(Match) > 0;
+
+            if (_transient is not null && Match(_transient))
+            {
+                Advance();      // сам вызовет Changed
+                return;
+            }
         }
 
         if (changed)

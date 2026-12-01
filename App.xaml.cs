@@ -24,11 +24,11 @@ public partial class App : Application
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
         Notifications = new NotificationHub();   // на UI-потоке
+        WindowManager = new WindowManager();
 
         foreach (var extension in Extensions)
-            extension.Initialize(new ExtensionHost(extension, Notifications));
+            extension.Initialize(new ExtensionHost(extension, Notifications, WindowManager));
 
-        WindowManager = new WindowManager();
         WindowManager.Initialize();
         TrayIcon = new TrayIconService();
     }

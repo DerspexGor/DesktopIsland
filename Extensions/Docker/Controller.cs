@@ -5,6 +5,7 @@ namespace DesktopIsland.Extensions.Docker;
 
 public sealed partial class Controller : ObservableBase, IDisposable
 {
+    private IExtensionHost? _host;
     private INotificationSink? _notifications;
     public enum EngineState { Unknown, Stopped, Starting, Running, Stopping }
     private EngineState _engineState = EngineState.Unknown;
@@ -32,6 +33,7 @@ public sealed partial class Controller : ObservableBase, IDisposable
     private readonly DockerClient _docker = new();
     private readonly CancellationTokenSource _cts = new();
 
+    private CrashSignals? _signals;
     private string _statusText = "Connecting…";
     private bool _statsActive;
 
@@ -51,13 +53,33 @@ public sealed partial class Controller : ObservableBase, IDisposable
         return Task.CompletedTask;
     }
 
-    public void Attach(IExtensionHost host) => _notifications = host.Notifications;
+    public void Attach(IExtensionHost host)
+    {
+        _host = host;
+        _notifications = host.Notifications;       // поле больше не нужно, можно убрать вместе с ним
+        _signals = new CrashSignals(host);
+        host.ExpandShowingChanged += OnExpandShowingChanged;
+    }
+
+    private void OnExpandShowingChanged(bool showing)
+    {
+        SetStatsActive(showing);
+
+        if (showing)
+            _signals?.Reset();
+    }
 
     /// <summary>Expand открыт: собираем CPU и память. Закрыт: не нагружаем Docker.</summary>
-    public void SetStatsActive(bool active) => _statsActive = active;
+
+    public void SetStatsActive(bool active)
+    {
+        _statsActive = active;
+    }
 
     public void Dispose()
     {
+        _host?.ExpandShowingChanged -= SetStatsActive;
+
         _cts.Cancel();
         _docker.Dispose();
         _cts.Dispose();
@@ -118,7 +140,11 @@ public sealed partial class Controller : ObservableBase, IDisposable
         if (!IsEngineBusy)
             Engine = EngineState.Running;
 
-        _groups.Apply(list);
+        var exits = _groups.Apply(list);
+
+        // Во время запуска/остановки самого Docker контейнеры «падают» все разом: это не авария
+        if (!IsEngineBusy)
+            _signals?.OnExits(exits);
         StatusText = $"{list.Count(c => c.State == "running")} running";
     }
 
@@ -188,8 +214,13 @@ public sealed partial class Controller : ObservableBase, IDisposable
     }
 
     // ───────────── Управление ─────────────
-    private Task StartOrStop(ContainerItem c, bool stop) =>
-        stop ? _docker.StopAsync(c.Id, _cts.Token) : _docker.StartAsync(c.Id, _cts.Token);
+    private Task StartOrStop(ContainerItem c, bool stop)
+    {
+        if (stop)
+            _signals?.ExpectStop(c.Id);
+
+        return stop ? _docker.StopAsync(c.Id, _cts.Token) : _docker.StartAsync(c.Id, _cts.Token);
+    }
 
 
     public Task ToggleContainerAsync(ContainerItem item)
@@ -238,5 +269,6 @@ public sealed partial class Controller : ObservableBase, IDisposable
         }
 
         await RefreshAsync(_cts.Token);
+        _signals?.Settled(targets.Select(t => t.Id));
     }
 }

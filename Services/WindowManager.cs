@@ -17,6 +17,9 @@ public sealed partial class WindowManager
     public bool IsDockVisible => _isDockVisible;
 
     public event Action? DockVisibilityChanged;
+    public event Action? ExpandStateChanged;
+    public void NotifyExpandChanged() => ExpandStateChanged?.Invoke();
+
 
     public void Initialize() => ShowDock();
 
@@ -77,6 +80,7 @@ public sealed partial class WindowManager
 
         WindowHelper.SetVisible(window, true);
         _isExpandVisible = true;
+        ExpandStateChanged?.Invoke();
 
         window.Activate();
     }
@@ -88,10 +92,11 @@ public sealed partial class WindowManager
 
         WindowHelper.SetVisible(_expandWindow, false);
         _isExpandVisible = false;
+        ExpandStateChanged?.Invoke();
     }
 
     public bool IsExpandShowing(string extensionId) =>
-        _expandWindow?.SelectedExtensionId == extensionId;
+        _isExpandVisible && _expandWindow?.SelectedExtensionId == extensionId;
 
     public void ToggleExpand()
     {
@@ -114,6 +119,7 @@ public sealed partial class WindowManager
                 {
                     _expandWindow = null;
                     _isExpandVisible = false;
+                    ExpandStateChanged?.Invoke();
                 }
             };
         }

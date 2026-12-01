@@ -12,6 +12,7 @@ public sealed partial class Extension : IExtension, IDisposable
     public string Name => "Docker";
     public string Icon => "\uE7B8";
     public bool HasAmbient => true;
+    public NotificationPriority MaxPriority => NotificationPriority.High;
 
     public FrameworkElement CreateDockView()
     {

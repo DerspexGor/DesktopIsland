@@ -9,13 +9,11 @@ namespace DesktopIsland.Extensions.Music;
 
 public sealed partial class Controller : ObservableBase, IDisposable
 {
+    private IExtensionHost? _host;
     private readonly DispatcherQueue _dispatcherQueue;
     private readonly DispatcherQueueTimer? _positionTimer;
-    private INotificationSink? _notifications;
-    private string? _lastTrack;        // Title + Artist последнего известного трека
-    private bool _baselineReady;       // true после первой загрузки: до неё сигналов нет
+    private TrackSignals? _signals;
     private int _mediaVersion;
-    private bool _announcePending;
     private bool _expandActive;        // Expand на экране: только тогда нужна позиция
 
 
@@ -134,7 +132,9 @@ public sealed partial class Controller : ObservableBase, IDisposable
 
     public void Start(IExtensionHost host)
     {
-        _notifications = host.Notifications;
+        _host = host;
+        _signals = new TrackSignals(host.Notifications);
+        host.ExpandShowingChanged += SetExpandActive;
         _ = InitializeAsync();
     }
 
@@ -150,7 +150,7 @@ public sealed partial class Controller : ObservableBase, IDisposable
 
             await RefreshSessionAsync();
 
-            _baselineReady = true;
+            _signals?.MarkBaselineReady();
         }
         catch (Exception ex)
         {
@@ -300,7 +300,7 @@ public sealed partial class Controller : ObservableBase, IDisposable
         void Done()
         {
             if (!Stale())
-                AnnounceTrack(title, artist, Cover);
+                _signals?.Announce(title, artist, Cover);
         }
 
         try
@@ -318,7 +318,7 @@ public sealed partial class Controller : ObservableBase, IDisposable
             Artist = artist;
 
             if (hasTitle)
-                TrackSeen(title, artist);
+                _signals?.Seen(title, artist);
 
             if (trackChanged)
                 Cover = null;
@@ -442,6 +442,8 @@ public sealed partial class Controller : ObservableBase, IDisposable
 
     public void Dispose()
     {
+        _host?.ExpandShowingChanged -= SetExpandActive;
+
         _positionTimer?.Stop();
 
         if (_manager is not null)
@@ -456,35 +458,5 @@ public sealed partial class Controller : ObservableBase, IDisposable
             _session.PlaybackInfoChanged -= OnPlaybackInfoChanged;
             _session.TimelinePropertiesChanged -= OnTimelinePropertiesChanged;
         }
-    }
-
-    private void TrackSeen(string title, string artist)
-    {
-        string key = $"{title}\u0001{artist}";
-        if (key == _lastTrack)
-            return;
-
-        _lastTrack = key;
-
-        if (_baselineReady)
-            _announcePending = true;
-    }
-
-    private void AnnounceTrack(string title, string artist, ImageSource? cover)
-    {
-        if (!_announcePending)
-            return;
-
-        _announcePending = false;
-
-        _notifications?.Post(new DockNotification(
-            Key: "track",
-            Title: title,
-            Subtitle: artist.Length > 0 ? artist : null,
-            Glyph: "\uE189",
-            Priority: NotificationPriority.Normal,
-            Mode: NotificationMode.Transient,
-            Duration: TimeSpan.FromSeconds(4),
-            Image: cover));
     }
 }
