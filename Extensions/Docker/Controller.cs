@@ -222,14 +222,13 @@ public sealed partial class Controller : ObservableBase, IDisposable
         return stop ? _docker.StopAsync(c.Id, _cts.Token) : _docker.StartAsync(c.Id, _cts.Token);
     }
 
-
     public Task ToggleContainerAsync(ContainerItem item)
     {
         if (item.IsBusy)
             return Task.CompletedTask;
 
         bool stop = item.IsRunning;
-        return RunActionAsync(item.Name, [item], null, c => StartOrStop(c, stop));
+        return RunActionAsync(item.Name, [item], null, () => StartOrStop(item, stop));
     }
 
     /// <summary>Если всё запущено, останавливает всё. Иначе запускает остановленные.</summary>
@@ -240,12 +239,33 @@ public sealed partial class Controller : ObservableBase, IDisposable
 
         bool stop = project.AllRunning;
         var targets = project.Containers.Where(c => c.IsRunning == stop).ToList();
-        return RunActionAsync(project.Name, targets, project, c => StartOrStop(c, stop));
+
+        Func<Task> action;
+
+        if (project.IsCompose)
+        {
+            // Остановки из приложения не должны считаться падениями
+            if (stop)
+            {
+                foreach (var c in targets)
+                    _signals?.ExpectStop(c.Id);
+            }
+
+            action = () => stop
+                ? ComposeService.StopAsync(project.Name, _cts.Token)
+                : ComposeService.StartAsync(project.Name, _cts.Token);
+        }
+        else
+        {
+            action = () => Task.WhenAll(targets.Select(c => StartOrStop(c, stop)));
+        }
+
+        return RunActionAsync(project.Name, targets, project, action);
     }
 
     /// <summary>Блокирует кнопки, выполняет действие над контейнерами, снимает блокировку и обновляет список.</summary>
     private async Task RunActionAsync(
-        string name, List<ContainerItem> targets, ProjectItem? project, Func<ContainerItem, Task> action)
+        string name, List<ContainerItem> targets, ProjectItem? project, Func<Task> action)
     {
         project?.IsBusy = true;
 
@@ -254,7 +274,7 @@ public sealed partial class Controller : ObservableBase, IDisposable
 
         try
         {
-            await Task.WhenAll(targets.Select(action));
+            await action();
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

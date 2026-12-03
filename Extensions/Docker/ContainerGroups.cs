@@ -76,7 +76,7 @@ public sealed class ContainerGroups
         if (_projects.TryGetValue(name, out var project))
             return project;
 
-        project = new ProjectItem(name);
+        project = new ProjectItem(name, name != OtherProject);
         _projects[name] = project;
         InsertSorted(Projects, project, ByProject);
         return project;

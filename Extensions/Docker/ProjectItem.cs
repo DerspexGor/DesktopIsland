@@ -3,11 +3,11 @@
 namespace DesktopIsland.Extensions.Docker;
 
 /// <summary>Группа контейнеров одного compose-проекта.</summary>
-public sealed partial class ProjectItem(string name) : ObservableBase
+public sealed partial class ProjectItem(string name, bool isCompose) : ObservableBase
 {
     private bool _isBusy;
-
     public string Name { get; } = name;
+    public bool IsCompose { get; } = isCompose;
 
     public ObservableCollection<ContainerItem> Containers { get; } = [];
 
