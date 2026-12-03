@@ -28,10 +28,7 @@ public sealed partial class SettingsWindow : Window
     {
         SettingsContent.Content = page switch
         {
-            "general" => CreatePage(
-                "General",
-                "General DesktopIsland application settings."
-            ),
+            "general" => new GeneralPage(),
 
             "dock" => CreatePage(
                 "Dock",
@@ -53,7 +50,7 @@ public sealed partial class SettingsWindow : Window
                 "DesktopIsland application information."
             ),
 
-            _ => CreatePage("General", "General application settings.")
+            _ => new GeneralPage()
         };
     }
 

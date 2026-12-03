@@ -4,11 +4,12 @@
   xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
   xmlns:mp="http://schemas.microsoft.com/appx/2014/phone/manifest"
   xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:uap5="http://schemas.microsoft.com/appx/manifest/uap/windows10/5"
   xmlns:uap7="http://schemas.microsoft.com/appx/manifest/uap/windows10/7"
   xmlns:uap10="http://schemas.microsoft.com/appx/manifest/uap/windows10/10"
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
   xmlns:systemai="http://schemas.microsoft.com/appx/manifest/systemai/windows10"
-  IgnorableNamespaces="uap uap7 uap10 rescap systemai">
+  IgnorableNamespaces="uap uap7 uap5 uap10 rescap systemai">
 
   <Identity
     Name="dbe900c6-be9a-4c14-bc0a-03ebd344205c"
@@ -48,6 +49,15 @@
         <uap:DefaultTile Wide310x150Logo="Assets\Wide310x150Logo.png" />
         <uap:SplashScreen Image="Assets\SplashScreen.png" />
       </uap:VisualElements>
+	    <Extensions>
+		    <uap5:Extension Category="windows.startupTask"
+						    Executable="$targetnametoken$.exe"
+						    EntryPoint="$targetentrypoint$">
+			    <uap5:StartupTask TaskId="DesktopIslandStartup"
+								  Enabled="false"
+								  DisplayName="DesktopIsland" />
+		    </uap5:Extension>
+	</Extensions>
     </Application>
   </Applications>
 
