@@ -8,13 +8,12 @@
   xmlns:uap7="http://schemas.microsoft.com/appx/manifest/uap/windows10/7"
   xmlns:uap10="http://schemas.microsoft.com/appx/manifest/uap/windows10/10"
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
-  xmlns:systemai="http://schemas.microsoft.com/appx/manifest/systemai/windows10"
-  IgnorableNamespaces="uap uap7 uap5 uap10 rescap systemai">
+  IgnorableNamespaces="uap uap7 uap5 uap10 rescap">
 
   <Identity
     Name="dbe900c6-be9a-4c14-bc0a-03ebd344205c"
     Publisher="CN=dimab"
-    Version="1.0.0.0" />
+    Version="0.1.6.0" />
 
   <mp:PhoneIdentity PhoneProductId="dbe900c6-be9a-4c14-bc0a-03ebd344205c" PhonePublisherId="00000000-0000-0000-0000-000000000000"/>
 
@@ -50,13 +49,13 @@
         <uap:SplashScreen Image="Assets\SplashScreen.png" />
       </uap:VisualElements>
 	    <Extensions>
-		    <uap5:Extension Category="windows.startupTask"
-						    Executable="$targetnametoken$.exe"
-						    EntryPoint="$targetentrypoint$">
-			    <uap5:StartupTask TaskId="DesktopIslandStartup"
+			<uap5:Extension Category="windows.startupTask"
+							Executable="DesktopIsland.exe"
+							EntryPoint="Windows.FullTrustApplication">
+				<uap5:StartupTask TaskId="DesktopIslandStartup"
 								  Enabled="false"
 								  DisplayName="DesktopIsland" />
-		    </uap5:Extension>
+			</uap5:Extension>
 	</Extensions>
     </Application>
   </Applications>
@@ -64,6 +63,5 @@
   <Capabilities>
     <rescap:Capability Name="runFullTrust" />
 	<uap7:Capability Name="globalMediaControl" />
-    <systemai:Capability Name="systemAIModels"/>
   </Capabilities>
 </Package>

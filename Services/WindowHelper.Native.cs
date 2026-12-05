@@ -64,4 +64,8 @@ public static partial class WindowHelper
 
     [LibraryImport("user32.dll")]
     private static partial uint GetDpiForWindow(IntPtr hWnd);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool IsWindow(IntPtr hWnd);
 }

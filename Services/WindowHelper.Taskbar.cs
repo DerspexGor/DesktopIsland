@@ -67,4 +67,8 @@ public static partial class WindowHelper
             Math.Max(taskbarHeight - margin * 2, 1),
             flags);
     }
+
+    public static bool IsAlive(IntPtr hwnd) => IsWindow(hwnd);
+
+    public static IntPtr FindTaskbar() => FindWindow("Shell_TrayWnd", null);
 }

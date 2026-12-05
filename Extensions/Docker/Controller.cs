@@ -78,7 +78,7 @@ public sealed partial class Controller : ObservableBase, IDisposable
 
     public void Dispose()
     {
-        _host?.ExpandShowingChanged -= SetStatsActive;
+        _host?.ExpandShowingChanged -= OnExpandShowingChanged;
 
         _cts.Cancel();
         _docker.Dispose();

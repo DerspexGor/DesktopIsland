@@ -1,4 +1,5 @@
 ﻿using DesktopIsland.Windows;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using WinRT.Interop;
 
@@ -6,6 +7,7 @@ namespace DesktopIsland.Services;
 
 public sealed partial class WindowManager
 {
+    private DispatcherQueueTimer? _watchdog;
     private DockWindow? _dockWindow;
     private ExpandWindow? _expandWindow;
     private SettingsWindow? _settingsWindow;
@@ -20,8 +22,15 @@ public sealed partial class WindowManager
     public event Action? ExpandStateChanged;
     public void NotifyExpandChanged() => ExpandStateChanged?.Invoke();
 
+    public void Initialize()
+    {
+        ShowDock();
 
-    public void Initialize() => ShowDock();
+        _watchdog = DispatcherQueue.GetForCurrentThread().CreateTimer();
+        _watchdog.Interval = TimeSpan.FromSeconds(2);
+        _watchdog.Tick += (_, _) => RecoverDock();
+        _watchdog.Start();
+    }
 
     // ───────────── Dock ─────────────
 
@@ -49,6 +58,22 @@ public sealed partial class WindowManager
 
         _isDockVisible = true;
         DockVisibilityChanged?.Invoke();
+    }
+
+    // Explorer перезапущен: панель задач пересоздана, дочернее окно уничтожено вместе со старой
+    private void RecoverDock()
+    {
+        if (_dockWindow is null || WindowHelper.IsAlive(_dockWindow.Handle))
+            return;
+
+        if (WindowHelper.FindTaskbar() == IntPtr.Zero)
+            return;   // Explorer ещё поднимается
+
+        var dead = _dockWindow;
+        _dockWindow = null;
+        dead.Retire();
+
+        ShowDock();
     }
 
     public void HideDock()

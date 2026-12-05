@@ -5,12 +5,14 @@ using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
+using WinRT.Interop;
 using WinUIEx;
 
 namespace DesktopIsland.Windows;
 
 public sealed partial class DockWindow : Window
 {
+    public IntPtr Handle { get; }
     private readonly DispatcherQueueTimer _timer;
     private readonly NotificationHub _hub = App.Instance.Notifications;
     private Storyboard? _hoverStoryboard;
@@ -18,6 +20,7 @@ public sealed partial class DockWindow : Window
     public DockWindow()
     {
         InitializeComponent();
+        Handle = WindowNative.GetWindowHandle(this);
 
         AppWindow.Closing += (_, args) => args.Cancel = true; // окно только скрывается
 
@@ -125,5 +128,13 @@ public sealed partial class DockWindow : Window
     {
         AnimateHover(0);
         _hub.Resume();
+    }
+
+    /// <summary>Окно уничтожено снаружи (например, перезапуск Explorer): отписаться и остановить таймер.</summary>
+    public void Retire()
+    {
+        _timer.Stop();
+        _hub.Changed -= OnSignalsChanged;
+        DockContent.Content = null;
     }
 }
