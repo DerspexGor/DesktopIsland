@@ -35,10 +35,7 @@ public sealed partial class SettingsWindow : Window
                 "Configure Dock behavior and interaction."
             ),
 
-            "extensions" => CreatePage(
-                "Extensions",
-                "Manage installed extensions."
-            ),
+            "extensions" => new ExtensionsPage(),
 
             "appearance" => CreatePage(
                 "Appearance",

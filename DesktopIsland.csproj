@@ -7,8 +7,8 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon Condition="Exists('Assets\AppIcon.ico')">Assets\AppIcon.ico</ApplicationIcon>
     <Platforms>x64</Platforms>
-    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">win-$([System.Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture.ToString().ToLowerInvariant())</RuntimeIdentifier>
-    <PublishProfile Condition="Exists('Properties\PublishProfiles\win-$(Platform).pubxml')">win-$(Platform).pubxml</PublishProfile>
+	<RuntimeIdentifier>win-x64</RuntimeIdentifier>
+	 <PublishProfile Condition="Exists('Properties\PublishProfiles\win-$(Platform).pubxml')">win-$(Platform).pubxml</PublishProfile>
     <UseWinUI>true</UseWinUI>
     <WinUISDKReferences>false</WinUISDKReferences>
     <EnableMsixTooling>true</EnableMsixTooling>
@@ -54,11 +54,11 @@
     <PropertyGroup> above to opt out.
   -->
   <ItemGroup>
-    <PackageReference Include="H.NotifyIcon.WinUI" Version="2.4.1" />
-    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="*" />
-    <PackageReference Include="Microsoft.WindowsAppSDK" Version="*" />
-    <PackageReference Include="Microsoft.Windows.SDK.BuildTools.WinApp" Version="*" />
-    <PackageReference Include="WinUIEx" Version="2.9.3" />
+	  <PackageReference Include="H.NotifyIcon.WinUI" Version="2.4.1" />
+	  <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="*" />
+	  <PackageReference Include="Microsoft.WindowsAppSDK" Version="*" />
+	  <PackageReference Include="Microsoft.Windows.SDK.BuildTools.WinApp" Version="*" />
+	  <PackageReference Include="WinUIEx" Version="2.9.3" />
   </ItemGroup>
   <ItemGroup>
     <Page Update="Windows\ExpandWindow.xaml">
@@ -81,6 +81,11 @@
       <Generator>MSBuild:Compile</Generator>
     </None>
   </ItemGroup>
+    <ItemGroup>
+	    <Page Update="Windows\ExtensionsPage.xaml">
+		    <Generator>MSBuild:Compile</Generator>
+	    </Page>
+    </ItemGroup>
 
   <!--
     Defining the "HasPackageAndPublishMenuAddedByProject" property here allows the Solution

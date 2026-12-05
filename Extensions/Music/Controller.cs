@@ -9,6 +9,7 @@ namespace DesktopIsland.Extensions.Music;
 
 public sealed partial class Controller : ObservableBase, IDisposable
 {
+    private bool _active;
     private IExtensionHost? _host;
     private readonly DispatcherQueue _dispatcherQueue;
     private readonly DispatcherQueueTimer? _positionTimer;
@@ -135,22 +136,35 @@ public sealed partial class Controller : ObservableBase, IDisposable
         _host = host;
         _signals = new TrackSignals(host.Notifications);
         host.ExpandShowingChanged += SetExpandActive;
-        _ = InitializeAsync();
+        host.EnabledChanged += OnEnabledChanged;
+
+        if (host.IsEnabled)
+            Activate();
+    }
+
+    private void OnEnabledChanged(bool enabled)
+    {
+        if (enabled) Activate();
+        else Deactivate();
     }
 
     private async Task InitializeAsync()
     {
         try
         {
-            _manager =
-                await GlobalSystemMediaTransportControlsSessionManager.RequestAsync();
+            var manager = await GlobalSystemMediaTransportControlsSessionManager.RequestAsync();
 
+            if (!_active)               // выключили, пока ждали
+                return;
+
+            _manager = manager;
             _manager.CurrentSessionChanged += OnCurrentSessionChanged;
             _manager.SessionsChanged += OnSessionsChanged;
 
             await RefreshSessionAsync();
 
-            _signals?.MarkBaselineReady();
+            if (_active)
+                _signals?.MarkBaselineReady();
         }
         catch (Exception ex)
         {
@@ -228,9 +242,7 @@ public sealed partial class Controller : ObservableBase, IDisposable
 
         if (_session is not null)
         {
-            _session.MediaPropertiesChanged -= OnMediaPropertiesChanged;
-            _session.PlaybackInfoChanged -= OnPlaybackInfoChanged;
-            _session.TimelinePropertiesChanged -= OnTimelinePropertiesChanged;
+            DetachSession();
         }
 
         _session = session;
@@ -244,13 +256,7 @@ public sealed partial class Controller : ObservableBase, IDisposable
 
         if (_session is null)
         {
-            IsAvailable = false;
-            IsPlaying = false;
-            Title = "Nothing playing";
-            Artist = "";
-            Cover = null;
-            Position = TimeSpan.Zero;
-            Duration = TimeSpan.Zero;
+            ClearState();
             return;
         }
 
@@ -440,9 +446,41 @@ public sealed partial class Controller : ObservableBase, IDisposable
         }
     }
 
-    public void Dispose()
+    private void DetachSession()
     {
-        _host?.ExpandShowingChanged -= SetExpandActive;
+        if (_session is null)
+            return;
+
+        _session.MediaPropertiesChanged -= OnMediaPropertiesChanged;
+        _session.PlaybackInfoChanged -= OnPlaybackInfoChanged;
+        _session.TimelinePropertiesChanged -= OnTimelinePropertiesChanged;
+        _session = null;
+    }
+
+    private void ClearState()
+    {
+        IsAvailable = false;
+        IsPlaying = false;
+        Title = "Nothing playing";
+        Artist = "";
+        Cover = null;
+        Position = TimeSpan.Zero;
+        Duration = TimeSpan.Zero;
+    }
+    private void Activate()
+    {
+        if (_active) return;
+        _active = true;
+
+        // Заново: базовая линия сбрасывается, после включения сигнал о текущем треке не нужен
+        _signals = new TrackSignals(_host!.Notifications);
+        _ = InitializeAsync();
+    }
+
+    private void Deactivate()
+    {
+        if (!_active) return;
+        _active = false;
 
         _positionTimer?.Stop();
 
@@ -450,13 +488,18 @@ public sealed partial class Controller : ObservableBase, IDisposable
         {
             _manager.CurrentSessionChanged -= OnCurrentSessionChanged;
             _manager.SessionsChanged -= OnSessionsChanged;
+            _manager = null;
         }
 
-        if (_session is not null)
-        {
-            _session.MediaPropertiesChanged -= OnMediaPropertiesChanged;
-            _session.PlaybackInfoChanged -= OnPlaybackInfoChanged;
-            _session.TimelinePropertiesChanged -= OnTimelinePropertiesChanged;
-        }
+        // _session = null делает незавершённые RefreshMediaPropertiesAsync устаревшими (Stale)
+        DetachSession();
+        ClearState();
+    }
+
+    public void Dispose()
+    {
+        _host?.ExpandShowingChanged -= SetExpandActive;
+        _host?.EnabledChanged -= OnEnabledChanged;
+        Deactivate();
     }
 }

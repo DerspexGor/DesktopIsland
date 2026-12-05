@@ -11,6 +11,7 @@ public sealed partial class ExpandWindow : Window
         (ExtensionNavigation.SelectedItem as IExtension)?.Id;
     private readonly Dictionary<IExtension, UIElement> _views = [];
     private bool _closed;
+    private bool _refreshing;
 
     public ExpandWindow()
     {
@@ -32,35 +33,66 @@ public sealed partial class ExpandWindow : Window
 
     private void InitializeExtensions()
     {
-        var list = App.Instance.Extensions;
-        ExtensionNavigation.ItemsSource = list;
-
-        if (list.Count == 0) return;
-
-        ExtensionNavigation.SelectedItem = list[0];
+        RefreshExtensions();
+        App.Instance.Settings.Changed += RefreshExtensions;
     }
 
     public void SelectExtension(string id)
     {
-        var extension = App.Instance.Extensions.FirstOrDefault(e => e.Id == id);
+        var extension = App.Instance.ActiveExtensions.FirstOrDefault(e => e.Id == id);
         if (extension is null) return;
 
         ExtensionNavigation.SelectedItem = extension;
     }
 
+    /// <summary>Список включённых изменился (включили, выключили, поменяли порядок): пересобрать навигацию.</summary>
+    private void RefreshExtensions()
+    {
+        var active = App.Instance.ActiveExtensions;
+        var selected = ExtensionNavigation.SelectedItem as IExtension;
+
+        // View выключенных расширений больше не нужны
+        foreach (var gone in _views.Keys.Where(e => !active.Contains(e)).ToList())
+            _views.Remove(gone);
+
+        var next = selected is not null && active.Contains(selected)
+            ? selected
+            : active.FirstOrDefault();
+
+        _refreshing = true;
+        ExtensionNavigation.ItemsSource = active;
+        ExtensionNavigation.SelectedItem = next;
+        _refreshing = false;
+
+        ShowSelected();
+    }
+
     private void OnExtensionSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (ExtensionNavigation.SelectedItem is not IExtension extension)
+        if (_refreshing)
             return;
 
-        // Один View на расширение, создаётся лениво
-        if (!_views.TryGetValue(extension, out var view))
+        ShowSelected();
+    }
+
+    private void ShowSelected()
+    {
+        if (ExtensionNavigation.SelectedItem is IExtension extension)
         {
-            view = extension.CreateExpandView();
-            _views[extension] = view;
+            // Один View на расширение, создаётся лениво
+            if (!_views.TryGetValue(extension, out var view))
+            {
+                view = extension.CreateExpandView();
+                _views[extension] = view;
+            }
+
+            ExtensionContent.Content = view;
+        }
+        else
+        {
+            ExtensionContent.Content = null;   // включённых расширений нет
         }
 
-        ExtensionContent.Content = view;
         App.Instance.WindowManager.NotifyExpandChanged();
     }
 
@@ -82,6 +114,7 @@ public sealed partial class ExpandWindow : Window
     {
         _closed = true;
 
+        App.Instance.Settings.Changed -= RefreshExtensions;
         ExtensionContent.Content = null;
         _views.Clear();
     }

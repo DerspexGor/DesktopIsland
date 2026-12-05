@@ -13,6 +13,8 @@ public sealed partial class Controller : ObservableBase, IDisposable
     public bool ShowStart => Engine is EngineState.Stopped or EngineState.Unknown;
     public bool IsRunning => Engine == EngineState.Running;
     public bool IsStopped => Engine == EngineState.Stopped;
+    private CancellationTokenSource _cts = new();
+    private bool _running;
 
     public EngineState Engine
     {
@@ -31,7 +33,6 @@ public sealed partial class Controller : ObservableBase, IDisposable
     private static readonly TimeSpan StatsInterval = TimeSpan.FromSeconds(3);
 
     private readonly DockerClient _docker = new();
-    private readonly CancellationTokenSource _cts = new();
 
     private CrashSignals? _signals;
     private string _statusText = "Connecting…";
@@ -46,11 +47,33 @@ public sealed partial class Controller : ObservableBase, IDisposable
         private set => SetProperty(ref _statusText, value);
     }
 
-    public Task InitializeAsync()
+    private void Start()
     {
+        if (_running) return;
+        _running = true;
+
+        _cts = new CancellationTokenSource();
         _ = PollListAsync(_cts.Token);
         _ = PollStatsAsync(_cts.Token);
-        return Task.CompletedTask;
+    }
+
+    private void Stop()
+    {
+        if (!_running) return;
+        _running = false;
+
+        _cts.Cancel();
+
+        _groups.Apply([]);
+        Engine = EngineState.Unknown;
+        StatusText = "Connecting…";
+        _signals?.Reset();      // _unseen = 0
+    }
+
+    private void OnEnabledChanged(bool enabled)
+    {
+        if (enabled) Start();
+        else Stop();
     }
 
     public void Attach(IExtensionHost host)
@@ -59,6 +82,10 @@ public sealed partial class Controller : ObservableBase, IDisposable
         _notifications = host.Notifications;       // поле больше не нужно, можно убрать вместе с ним
         _signals = new CrashSignals(host);
         host.ExpandShowingChanged += OnExpandShowingChanged;
+        host.EnabledChanged += OnEnabledChanged;
+
+        if (host.IsEnabled)
+            Start();
     }
 
     private void OnExpandShowingChanged(bool showing)
@@ -79,6 +106,7 @@ public sealed partial class Controller : ObservableBase, IDisposable
     public void Dispose()
     {
         _host?.ExpandShowingChanged -= OnExpandShowingChanged;
+        _host?.EnabledChanged -= OnEnabledChanged;
 
         _cts.Cancel();
         _docker.Dispose();
@@ -101,7 +129,7 @@ public sealed partial class Controller : ObservableBase, IDisposable
         }
         catch (OperationCanceledException)
         {
-            // Расширение остановлено
+            return;     // расширение выключили; finally всё равно снимет IsBusy
         }
     }
 
@@ -160,6 +188,10 @@ public sealed partial class Controller : ObservableBase, IDisposable
         {
             await (start ? DockerEngine.StartAsync(_cts.Token) : DockerEngine.StopAsync(_cts.Token));
         }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             Debug.WriteLine($"Docker engine: {ex.Message}");
@@ -192,7 +224,7 @@ public sealed partial class Controller : ObservableBase, IDisposable
         }
         catch (OperationCanceledException)
         {
-            // Расширение остановлено
+            return;     // расширение выключили; finally всё равно снимет IsBusy
         }
     }
 
@@ -276,7 +308,11 @@ public sealed partial class Controller : ObservableBase, IDisposable
         {
             await action();
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (OperationCanceledException)
+        {
+            return;     // расширение выключили; finally снимет IsBusy
+        }
+        catch (Exception ex)
         {
             Debug.WriteLine($"Docker action ({name}): {ex.Message}");
         }

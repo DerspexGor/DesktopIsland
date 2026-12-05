@@ -15,8 +15,16 @@ public partial class App : Application
     public NotificationHub Notifications { get; private set; } = null!;
     public List<IExtension> Extensions { get; } = ExtensionRegistry.GetAll();
     public SettingsService Settings { get; private set; } = null!;
-    // Порядок в списке = порядок пользователя (позже из настроек)
-    public IExtension? AmbientExtension => Extensions.FirstOrDefault(e => e.HasAmbient);
+
+    /// <summary>Включённые расширения в порядке пользователя (порядок записей в settings.json).</summary>
+    public IReadOnlyList<IExtension> ActiveExtensions =>
+    [
+        .. Extensions
+            .Where(e => Settings.For(e.Id).Enabled)
+            .OrderBy(e => Settings.Current.Extensions.FindIndex(s => s.Id == e.Id))
+    ];
+
+    public IExtension? AmbientExtension => ActiveExtensions.FirstOrDefault(e => e.HasAmbient);
 
 
     public App()
@@ -33,7 +41,7 @@ public partial class App : Application
         WindowManager = new WindowManager();
 
         foreach (var extension in Extensions)
-            extension.Initialize(new ExtensionHost(extension, Notifications, WindowManager));
+            extension.Initialize(new ExtensionHost(extension, Notifications, WindowManager, Settings));
 
         WindowManager.Initialize();
         TrayIcon = new TrayIconService();

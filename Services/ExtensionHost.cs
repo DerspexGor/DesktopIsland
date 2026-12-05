@@ -16,19 +16,32 @@ public sealed partial class ExtensionHost : IExtensionHost, INotificationSink, I
     private readonly WindowManager _windows;
     private readonly DispatcherQueue _ui = DispatcherQueue.GetForCurrentThread();   // хост создаётся на UI-потоке
     private bool _wasShowing;
+    private readonly SettingsService _settings;
+    private bool _enabled;
+    private bool _signals;
 
-    public ExtensionHost(IExtension extension, NotificationHub hub, WindowManager windows)
+    public ExtensionHost(IExtension extension, NotificationHub hub, WindowManager windows, SettingsService settings)
     {
         _extension = extension;
         _hub = hub;
         _windows = windows;
+        _settings = settings;
+
+        var s = settings.For(extension.Id);
+        _enabled = s.Enabled;
+        _signals = s.Signals;
 
         _windows.ExpandStateChanged += OnExpandStateChanged;
+        _settings.Changed += OnSettingsChanged;
     }
 
     public INotificationSink Notifications => this;
 
-    public bool IsExpandShowing => _windows.IsExpandShowing(_extension.Id);
+    public bool IsEnabled => _enabled;
+    public event Action<bool>? EnabledChanged;
+
+    private bool SignalsAllowed => _enabled && _signals;
+    public bool IsExpandShowing => _enabled && _windows.IsExpandShowing(_extension.Id);
 
     public event Action<bool>? ExpandShowingChanged;
 
@@ -41,10 +54,17 @@ public sealed partial class ExtensionHost : IExtensionHost, INotificationSink, I
 
     void INotificationSink.WithdrawAll() => RunOnUi(() => _hub.WithdrawPrefix(KeyPrefix));
 
-    public void Dispose() => _windows.ExpandStateChanged -= OnExpandStateChanged;
+    public void Dispose()
+    {
+        _windows.ExpandStateChanged -= OnExpandStateChanged;
+        _settings.Changed -= OnSettingsChanged;
+    }
 
     private void PostCore(DockNotification n)
     {
+        if (!SignalsAllowed)
+            return;
+
         // Пока открыт Expand расширения, его данные пользователь и так видит: сигналы (любые) не показываем
         if (IsExpandShowing)
             return;
@@ -94,4 +114,22 @@ public sealed partial class ExtensionHost : IExtensionHost, INotificationSink, I
     private string KeyPrefix => $"{_extension.Id}:";
 
     private string Prefix(string key) => KeyPrefix + key;
+
+    private void OnSettingsChanged()
+    {
+        var s = _settings.For(_extension.Id);
+
+        bool enabledChanged = s.Enabled != _enabled;
+        bool wasAllowed = SignalsAllowed;
+
+        _enabled = s.Enabled;
+        _signals = s.Signals;
+
+        // Сигналы выключили (или само расширение): всё, что оно успело показать, снимаем
+        if (wasAllowed && !SignalsAllowed)
+            _hub.WithdrawPrefix(KeyPrefix);
+
+        if (enabledChanged)
+            EnabledChanged?.Invoke(_enabled);
+    }
 }

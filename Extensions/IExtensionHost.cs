@@ -17,6 +17,8 @@ public interface IExtensionHost
     /// Вызывается на UI-потоке.
     /// </summary>
     event Action<bool>? ExpandShowingChanged;
+    bool IsEnabled { get; }
+    event Action<bool>? EnabledChanged;
 
     void OpenExpand(string? extensionId = null);
 }

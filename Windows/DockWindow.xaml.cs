@@ -1,3 +1,4 @@
+using DesktopIsland.Extensions;
 using DesktopIsland.Services;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
@@ -16,6 +17,7 @@ public sealed partial class DockWindow : Window
     private readonly DispatcherQueueTimer _timer;
     private readonly NotificationHub _hub = App.Instance.Notifications;
     private Storyboard? _hoverStoryboard;
+    private IExtension? _ambient;
 
     public DockWindow()
     {
@@ -24,9 +26,17 @@ public sealed partial class DockWindow : Window
 
         AppWindow.Closing += (_, args) => args.Cancel = true; // окно только скрывается
 
-        DockContent.Content = App.Instance.AmbientExtension?.CreateDockView();
+        _ambient = App.Instance.AmbientExtension;
+        DockContent.Content = _ambient?.CreateDockView();
+
+        App.Instance.Settings.Changed += OnSettingsChanged;
+
         _hub.Changed += OnSignalsChanged;
-        Closed += (_, _) => _hub.Changed -= OnSignalsChanged;
+        Closed += (_, _) =>
+        {
+            _hub.Changed -= OnSignalsChanged;
+            App.Instance.Settings.Changed -= OnSettingsChanged;
+        };
         SystemBackdrop = new TransparentTintBackdrop();
 
         // Порядок как в проверенном тесте: сначала Activate, потом встраивание
@@ -65,6 +75,17 @@ public sealed partial class DockWindow : Window
             click();
         else
             App.Instance.WindowManager.ToggleExpand();
+    }
+
+    // Ambient выбирается настройками (Enabled и порядок): при смене пересоздаём view
+    private void OnSettingsChanged()
+    {
+        var ambient = App.Instance.AmbientExtension;
+        if (ReferenceEquals(ambient, _ambient))
+            return;
+
+        _ambient = ambient;
+        DockContent.Content = ambient?.CreateDockView();
     }
 
     private void OnSignalsChanged()
@@ -135,6 +156,7 @@ public sealed partial class DockWindow : Window
     {
         _timer.Stop();
         _hub.Changed -= OnSignalsChanged;
+        App.Instance.Settings.Changed -= OnSettingsChanged;
         DockContent.Content = null;
     }
 }
