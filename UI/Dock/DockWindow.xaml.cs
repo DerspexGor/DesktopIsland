@@ -1,6 +1,5 @@
 using DesktopIsland.Extensions;
 using DesktopIsland.Services;
-using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
@@ -9,12 +8,11 @@ using Microsoft.UI.Xaml.Media.Animation;
 using WinRT.Interop;
 using WinUIEx;
 
-namespace DesktopIsland.Windows;
+namespace DesktopIsland.UI;
 
 public sealed partial class DockWindow : Window
 {
     public IntPtr Handle { get; }
-    private readonly DispatcherQueueTimer _timer;
     private readonly NotificationHub _hub = App.Instance.Notifications;
     private Storyboard? _hoverStoryboard;
     private IExtension? _ambient;
@@ -42,15 +40,10 @@ public sealed partial class DockWindow : Window
         // Порядок как в проверенном тесте: сначала Activate, потом встраивание
         Activate();
         PlaceInTaskbar(show: true);
-
-        // Держим окно на месте: наверху z-порядка и с правильным родителем
-        _timer = DispatcherQueue.CreateTimer();
-        _timer.Interval = TimeSpan.FromMilliseconds(1500);
-        _timer.Tick += (_, _) => PlaceInTaskbar();
-        _timer.Start();
     }
 
-    private void PlaceInTaskbar(bool show = false) =>
+    /// <summary>Встраивает в панель задач и поднимает наверх z-порядка. Периодически зовёт WindowManager.</summary>
+    public void PlaceInTaskbar(bool show = false) =>
         WindowHelper.PlaceInTaskbar(
             this,
             IslandLayout.DockLeft,
@@ -61,14 +54,12 @@ public sealed partial class DockWindow : Window
     // Клик по виджету раскрывает остров, но не по кнопкам внутри него
     private void OnDockTapped(object sender, TappedRoutedEventArgs e)
     {
-        var element = e.OriginalSource as DependencyObject;
-
-        while (element is not null && !ReferenceEquals(element, sender))
+        if (VisualTreeUtil.HasAncestor(
+            e.OriginalSource as DependencyObject,
+            el => el is ButtonBase,
+            stop: sender as DependencyObject))
         {
-            if (element is ButtonBase)
-                return;
-
-            element = VisualTreeHelper.GetParent(element);
+            return;
         }
 
         if (_hub.Current?.OnClick is { } click)
@@ -154,7 +145,6 @@ public sealed partial class DockWindow : Window
     /// <summary>Окно уничтожено снаружи (например, перезапуск Explorer): отписаться и остановить таймер.</summary>
     public void Retire()
     {
-        _timer.Stop();
         _hub.Changed -= OnSignalsChanged;
         App.Instance.Settings.Changed -= OnSettingsChanged;
         DockContent.Content = null;

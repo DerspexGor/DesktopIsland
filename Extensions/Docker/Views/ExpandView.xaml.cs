@@ -13,11 +13,6 @@ public sealed partial class ExpandView : UserControl
         InitializeComponent();
     }
 
-    // Статистика собирается только пока вид на экране
-    private void OnLoaded(object sender, RoutedEventArgs e) => Controller.SetStatsActive(true);
-
-    private void OnUnloaded(object sender, RoutedEventArgs e) => Controller.SetStatsActive(false);
-
     private async void OnContainerToggleClick(object sender, RoutedEventArgs e)
     {
         if (sender is FrameworkElement { DataContext: ContainerItem item })

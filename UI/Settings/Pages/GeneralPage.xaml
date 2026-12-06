@@ -1,5 +1,5 @@
 <UserControl
-    x:Class="DesktopIsland.Windows.GeneralPage"
+    x:Class="DesktopIsland.UI.GeneralPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     Loaded="OnLoaded">
@@ -24,8 +24,7 @@
                     <TextBlock Text="Start with Windows" />
                     <TextBlock
                         x:Name="StartupHint"
-                        Style="{StaticResource CaptionTextBlockStyle}"
-                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Style="{StaticResource SecondaryCaptionStyle}"
                         TextWrapping="Wrap"
                         Visibility="Collapsed" />
                     <HyperlinkButton

@@ -4,7 +4,7 @@ using Microsoft.UI.Xaml.Controls;
 using Windows.ApplicationModel;
 using Windows.System;
 
-namespace DesktopIsland.Windows;
+namespace DesktopIsland.UI;
 
 public sealed partial class GeneralPage : UserControl
 {

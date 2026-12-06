@@ -1,6 +1,4 @@
-﻿
-using DesktopIsland.Extensions.Music.Views;
-using Microsoft.UI.Xaml;
+﻿using Microsoft.UI.Xaml;
 
 namespace DesktopIsland.Extensions.Music;
 

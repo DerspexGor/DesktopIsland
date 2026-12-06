@@ -13,8 +13,7 @@
             <TextBlock Text="Playground" Style="{StaticResource SubtitleTextBlockStyle}" />
             <TextBlock
                 Text="Fire test signals into the Dock"
-                Style="{StaticResource CaptionTextBlockStyle}"
-                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                Style="{StaticResource SecondaryCaptionStyle}" />
         </StackPanel>
 
         <ScrollViewer

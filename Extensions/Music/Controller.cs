@@ -1,9 +1,10 @@
 ﻿using Microsoft.UI.Dispatching;
-using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using System.Diagnostics;
 using Windows.Foundation;
 using Windows.Media.Control;
+using Windows.Storage.Streams;
+
 
 namespace DesktopIsland.Extensions.Music;
 
@@ -127,14 +128,13 @@ public sealed partial class Controller : ObservableBase, IDisposable
             );
 
         _positionTimer = _dispatcherQueue.CreateTimer();
-        _positionTimer.Interval = TimeSpan.FromMilliseconds(100);
+        _positionTimer.Interval = TimeSpan.FromMilliseconds(250);
         _positionTimer.Tick += (_, _) => SyncPosition();
     }
 
     public void Start(IExtensionHost host)
     {
         _host = host;
-        _signals = new TrackSignals(host.Notifications);
         host.ExpandShowingChanged += SetExpandActive;
         host.EnabledChanged += OnEnabledChanged;
 
@@ -175,7 +175,7 @@ public sealed partial class Controller : ObservableBase, IDisposable
     }
 
     /// <summary>Expand на экране: таймер позиции работает только пока он виден и трек играет.</summary>
-    public void SetExpandActive(bool active)
+    private void SetExpandActive(bool active)
     {
         _expandActive = active;
         UpdatePositionTimer();
@@ -362,7 +362,7 @@ public sealed partial class Controller : ObservableBase, IDisposable
         }
     }
 
-    private static async Task<BitmapImage> LoadCoverAsync(global::Windows.Storage.Streams.IRandomAccessStreamReference thumbnail)
+    private static async Task<BitmapImage> LoadCoverAsync(IRandomAccessStreamReference thumbnail)
     {
         using var stream = await thumbnail.OpenReadAsync();
 
@@ -421,13 +421,14 @@ public sealed partial class Controller : ObservableBase, IDisposable
         SyncPosition();
     }
 
-    public Task PreviousAsync() => SendAsync(s => s.TrySkipPreviousAsync());
+    // Исключения SendAsync глотает сам, поэтому fire-and-forget безопасен
+    public void Previous() => _ = SendAsync(s => s.TrySkipPreviousAsync());
 
-    public Task NextAsync() => SendAsync(s => s.TrySkipNextAsync());
+    public void Next() => _ = SendAsync(s => s.TrySkipNextAsync());
 
-    public Task TogglePlayPauseAsync() => SendAsync(s => s.TryTogglePlayPauseAsync());
+    public void TogglePlayPause() => _ = SendAsync(s => s.TryTogglePlayPauseAsync());
 
-    public Task StopAsync() => SendAsync(s => s.TryStopAsync());
+    public void StopPlayback() => _ = SendAsync(s => s.TryStopAsync());
 
     // Сессия могла закрыться между кликом и вызовом; исключение из async void-обработчика уронило бы приложение
     private async Task SendAsync(

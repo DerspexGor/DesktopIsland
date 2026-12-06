@@ -1,5 +1,5 @@
 <Window
-    x:Class="DesktopIsland.Windows.SettingsWindow"
+    x:Class="DesktopIsland.UI.SettingsWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     Title="DesktopIsland Settings">
@@ -22,19 +22,9 @@
                     <FontIcon Glyph="&#xE713;" />
                 </NavigationViewItem.Icon>
             </NavigationViewItem>
-            <NavigationViewItem Content="Dock" Tag="dock">
-                <NavigationViewItem.Icon>
-                    <FontIcon Glyph="&#xE7F4;" />
-                </NavigationViewItem.Icon>
-            </NavigationViewItem>
             <NavigationViewItem Content="Extensions" Tag="extensions">
                 <NavigationViewItem.Icon>
                     <FontIcon Glyph="&#xEA86;" />
-                </NavigationViewItem.Icon>
-            </NavigationViewItem>
-            <NavigationViewItem Content="Appearance" Tag="appearance">
-                <NavigationViewItem.Icon>
-                    <FontIcon Glyph="&#xE790;" />
                 </NavigationViewItem.Icon>
             </NavigationViewItem>
             <NavigationViewItem Content="About" Tag="about">

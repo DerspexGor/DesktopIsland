@@ -1,8 +1,8 @@
 <UserControl
-    x:Class="DesktopIsland.Windows.ExtensionsPage"
+    x:Class="DesktopIsland.UI.ExtensionsPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:local="using:DesktopIsland.Windows"
+    xmlns:local="using:DesktopIsland.UI"
     Loaded="OnLoaded"
     Unloaded="OnUnloaded">
 
@@ -28,8 +28,7 @@
 
 			<TextBlock
                 Text="Drag to change priority. The first enabled extension with a Dock view is shown in the Dock."
-                Style="{StaticResource CaptionTextBlockStyle}"
-                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Style="{StaticResource SecondaryCaptionStyle}"
                 TextWrapping="Wrap" />
 		</StackPanel>
 
@@ -262,8 +261,7 @@
 
 											<TextBlock
                                                 Text="Show notifications from this extension in the Dock"
-                                                Style="{StaticResource CaptionTextBlockStyle}"
-                                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                Style="{StaticResource SecondaryCaptionStyle}"
                                                 TextWrapping="Wrap" />
 
 										</StackPanel>

@@ -21,7 +21,7 @@ public sealed class ExtensionSettings
     public bool Signals { get; set; } = true;
 }
 
-// Source generator вместо рефлексии: в Release включён PublishTrimmed, рефлексивный JSON под ним ломается
+// Source generator вместо рефлексии: JSON не зависит от trimming/AOT
 [JsonSourceGenerationOptions(WriteIndented = true)]
 [JsonSerializable(typeof(AppSettings))]
 internal sealed partial class SettingsJsonContext : JsonSerializerContext;

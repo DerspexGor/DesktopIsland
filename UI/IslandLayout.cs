@@ -1,4 +1,4 @@
-﻿namespace DesktopIsland.Windows;
+﻿namespace DesktopIsland.UI;
 
 public static class IslandLayout
 {

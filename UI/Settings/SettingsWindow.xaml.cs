@@ -2,7 +2,7 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
-namespace DesktopIsland.Windows;
+namespace DesktopIsland.UI;
 
 public sealed partial class SettingsWindow : Window
 {
@@ -29,24 +29,11 @@ public sealed partial class SettingsWindow : Window
         SettingsContent.Content = page switch
         {
             "general" => new GeneralPage(),
-
-            "dock" => CreatePage(
-                "Dock",
-                "Configure Dock behavior and interaction."
-            ),
-
             "extensions" => new ExtensionsPage(),
-
-            "appearance" => CreatePage(
-                "Appearance",
-                "Customize the appearance of DesktopIsland."
-            ),
-
             "about" => CreatePage(
                 "About",
                 "DesktopIsland application information."
             ),
-
             _ => new GeneralPage()
         };
     }

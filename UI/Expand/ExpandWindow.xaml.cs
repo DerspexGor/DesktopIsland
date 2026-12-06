@@ -3,7 +3,7 @@ using DesktopIsland.Services;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
-namespace DesktopIsland.Windows;
+namespace DesktopIsland.UI;
 
 public sealed partial class ExpandWindow : Window
 {

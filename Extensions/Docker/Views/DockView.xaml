@@ -1,12 +1,7 @@
 <UserControl
     x:Class="DesktopIsland.Extensions.Docker.DockView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:docker="using:DesktopIsland.Extensions.Docker"
-    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-    mc:Ignorable="d"
-    d:DataContext="{d:DesignInstance Type=docker:Controller, IsDesignTimeCreatable=False}">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <StackPanel
         Orientation="Horizontal"
@@ -21,9 +16,8 @@
                 Style="{StaticResource CaptionTextBlockStyle}"
                 FontWeight="SemiBold" />
             <TextBlock
-                Text="{Binding StatusText}"
-                Style="{StaticResource CaptionTextBlockStyle}"
-                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                Text="{x:Bind Controller.StatusText, Mode=OneWay}"
+                Style="{StaticResource SecondaryCaptionStyle}" />
         </StackPanel>
     </StackPanel>
 </UserControl>

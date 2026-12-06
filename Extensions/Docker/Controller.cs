@@ -6,7 +6,6 @@ namespace DesktopIsland.Extensions.Docker;
 public sealed partial class Controller : ObservableBase, IDisposable
 {
     private IExtensionHost? _host;
-    private INotificationSink? _notifications;
     public enum EngineState { Unknown, Stopped, Starting, Running, Stopping }
     private EngineState _engineState = EngineState.Unknown;
     public bool IsEngineBusy => Engine is EngineState.Starting or EngineState.Stopping;
@@ -52,9 +51,10 @@ public sealed partial class Controller : ObservableBase, IDisposable
         if (_running) return;
         _running = true;
 
+        _cts.Dispose();
         _cts = new CancellationTokenSource();
-        _ = PollListAsync(_cts.Token);
-        _ = PollStatsAsync(_cts.Token);
+        _ = PollAsync(ListInterval, RefreshAsync, _cts.Token);
+        _ = PollAsync(StatsInterval, UpdateAllStatsAsync, _cts.Token);
     }
 
     private void Stop()
@@ -79,7 +79,6 @@ public sealed partial class Controller : ObservableBase, IDisposable
     public void Attach(IExtensionHost host)
     {
         _host = host;
-        _notifications = host.Notifications;       // поле больше не нужно, можно убрать вместе с ним
         _signals = new CrashSignals(host);
         host.ExpandShowingChanged += OnExpandShowingChanged;
         host.EnabledChanged += OnEnabledChanged;
@@ -97,8 +96,7 @@ public sealed partial class Controller : ObservableBase, IDisposable
     }
 
     /// <summary>Expand открыт: собираем CPU и память. Закрыт: не нагружаем Docker.</summary>
-
-    public void SetStatsActive(bool active)
+    private void SetStatsActive(bool active)
     {
         _statsActive = active;
     }
@@ -115,22 +113,33 @@ public sealed partial class Controller : ObservableBase, IDisposable
 
     // ───────────── Список контейнеров ─────────────
 
-    private async Task PollListAsync(CancellationToken ct)
+    /// <summary>tick сразу, затем каждые interval, пока не отменят.</summary>
+    private static async Task PollAsync(
+        TimeSpan interval, Func<CancellationToken, Task> tick, CancellationToken ct)
     {
         try
         {
-            using var timer = new PeriodicTimer(ListInterval);
+            using var timer = new PeriodicTimer(interval);
 
             do
             {
-                await RefreshAsync(ct);
+                await tick(ct);
             }
             while (await timer.WaitForNextTickAsync(ct));
         }
         catch (OperationCanceledException)
         {
-            return;     // расширение выключили; finally всё равно снимет IsBusy
+            // расширение выключили
         }
+    }
+
+    private async Task UpdateAllStatsAsync(CancellationToken ct)
+    {
+        if (!_statsActive)
+            return;
+
+        var running = _groups.Running.ToList();
+        await Task.WhenAll(running.Select(c => UpdateStatsAsync(c, ct)));
     }
 
     private async Task RefreshAsync(CancellationToken ct)
@@ -186,13 +195,13 @@ public sealed partial class Controller : ObservableBase, IDisposable
 
         try
         {
-            await (start ? DockerEngine.StartAsync(_cts.Token) : DockerEngine.StopAsync(_cts.Token));
+            await (start ? DockerCli.StartEngineAsync(_cts.Token) : DockerCli.StopEngineAsync(_cts.Token));
         }
         catch (OperationCanceledException)
         {
             return;
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex)
         {
             Debug.WriteLine($"Docker engine: {ex.Message}");
             StatusText = start ? "Couldn't start Docker" : "Couldn't stop Docker";
@@ -206,27 +215,6 @@ public sealed partial class Controller : ObservableBase, IDisposable
     }
 
     // ───────────── CPU и память ─────────────
-
-    private async Task PollStatsAsync(CancellationToken ct)
-    {
-        try
-        {
-            using var timer = new PeriodicTimer(StatsInterval);
-            
-            while (await timer.WaitForNextTickAsync(ct))
-            {
-                if (!_statsActive)
-                    continue;
-
-                var running = _groups.Running.ToList();
-                await Task.WhenAll(running.Select(c => UpdateStatsAsync(c, ct)));
-            }
-        }
-        catch (OperationCanceledException)
-        {
-            return;     // расширение выключили; finally всё равно снимет IsBusy
-        }
-    }
 
     private async Task UpdateStatsAsync(ContainerItem item, CancellationToken ct)
     {
@@ -284,8 +272,8 @@ public sealed partial class Controller : ObservableBase, IDisposable
             }
 
             action = () => stop
-                ? ComposeService.StopAsync(project.Name, _cts.Token)
-                : ComposeService.StartAsync(project.Name, _cts.Token);
+                ? DockerCli.StopProjectAsync(project.Name, _cts.Token)
+                : DockerCli.StartProjectAsync(project.Name, _cts.Token);
         }
         else
         {

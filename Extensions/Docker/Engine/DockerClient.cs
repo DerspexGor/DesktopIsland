@@ -7,7 +7,7 @@ namespace DesktopIsland.Extensions.Docker;
 public sealed record ContainerInfo(
     string Id, string Name, string State, string Status,
     string? Project, string? Service = null, string? Number = null)
-{    
+{
     public string DisplayName =>
         Service is null ? Name : Number is null ? Service : $"{Service}-{Number}";
 }

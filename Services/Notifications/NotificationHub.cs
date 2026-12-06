@@ -11,7 +11,7 @@ public sealed class NotificationHub
     private static readonly TimeSpan SoftPersistentDuration = TimeSpan.FromSeconds(10);
 
     private sealed record Entry(DockNotification Item, long Seq);
-    
+
     private readonly DispatcherQueueTimer _timer;
     private readonly List<Entry> _persistent = [];
     private readonly List<Entry> _queue = [];

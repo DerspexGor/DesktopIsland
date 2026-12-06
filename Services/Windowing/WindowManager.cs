@@ -1,7 +1,5 @@
-﻿using DesktopIsland.Windows;
+﻿using DesktopIsland.UI;
 using Microsoft.UI.Dispatching;
-using Microsoft.UI.Xaml;
-using WinRT.Interop;
 
 namespace DesktopIsland.Services;
 
@@ -27,8 +25,8 @@ public sealed partial class WindowManager
         ShowDock();
 
         _watchdog = DispatcherQueue.GetForCurrentThread().CreateTimer();
-        _watchdog.Interval = TimeSpan.FromSeconds(2);
-        _watchdog.Tick += (_, _) => RecoverDock();
+        _watchdog.Interval = TimeSpan.FromMilliseconds(1500);
+        _watchdog.Tick += (_, _) => WatchDock();
         _watchdog.Start();
     }
 
@@ -60,16 +58,24 @@ public sealed partial class WindowManager
         DockVisibilityChanged?.Invoke();
     }
 
-    // Explorer перезапущен: панель задач пересоздана, дочернее окно уничтожено вместе со старой
-    private void RecoverDock()
+    // Держим Dock на месте: наверху z-порядка и с правильным родителем.
+    // Если Explorer перезапущен, панель задач пересоздана и дочернее окно уничтожено вместе со старой.
+    private void WatchDock()
     {
-        if (_dockWindow is null || WindowHelper.IsAlive(_dockWindow.Handle))
+        if (_dockWindow is null)
             return;
 
-        if (WindowHelper.FindTaskbar() == IntPtr.Zero)
-            return;   // Explorer ещё поднимается
+        if (WindowHelper.IsAlive(_dockWindow.Handle))
+            _dockWindow.PlaceInTaskbar();
+        else
+            RecoverDock(_dockWindow);
+    }
 
-        var dead = _dockWindow;
+    private void RecoverDock(DockWindow dead)
+    {
+        if (WindowHelper.FindTaskbar() == IntPtr.Zero)
+            return; // Explorer ещё поднимается
+
         _dockWindow = null;
         dead.Retire();
 

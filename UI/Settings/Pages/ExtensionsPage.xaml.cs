@@ -1,13 +1,12 @@
 ﻿
-using System.Collections.ObjectModel;
-using DesktopIsland.Extensions;
 using DesktopIsland.Services;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using System.Collections.ObjectModel;
 
-namespace DesktopIsland.Windows;
+namespace DesktopIsland.UI;
 
 public sealed partial class ExtensionsPage : UserControl
 {
@@ -88,15 +87,19 @@ public sealed partial class ExtensionsPage : UserControl
         object sender,
         TappedRoutedEventArgs e)
     {
-        if (sender is not FrameworkElement
-            {
-                DataContext: ExtensionRow row
-            } header)
+        if (sender is not FrameworkElement { DataContext: ExtensionRow row } header)
+        {
             return;
+        }
 
         // Тумблер и ручка обрабатывают собственные действия.
-        if (IsInteractive(e.OriginalSource as DependencyObject, header))
+        if (VisualTreeUtil.HasAncestor(
+            e.OriginalSource as DependencyObject,
+            el => el is ToggleSwitch || IsGrip(el),
+            stop: header))
+        {
             return;
+        }
 
         row.IsExpanded = !row.IsExpanded;
     }
@@ -122,21 +125,11 @@ public sealed partial class ExtensionsPage : UserControl
         object sender,
         PointerRoutedEventArgs e)
     {
-        _gripPressed = IsGrip(e.OriginalSource as DependencyObject);
+        _gripPressed = VisualTreeUtil.HasAncestor(e.OriginalSource as DependencyObject, IsGrip);
     }
 
-    private static bool IsGrip(DependencyObject? element)
-    {
-        while (element is not null)
-        {
-            if (element is FrameworkElement { Tag: "grip" })
-                return true;
-
-            element = VisualTreeHelper.GetParent(element);
-        }
-
-        return false;
-    }
+    private static bool IsGrip(DependencyObject element) =>
+        element is FrameworkElement { Tag: "grip" };
 
     private void OnDragItemsStarting(
         object sender,
@@ -221,72 +214,5 @@ public sealed partial class ExtensionsPage : UserControl
     {
         App.Instance.Settings.Update(a =>
             change(a.Extensions.First(s => s.Id == row.Extension.Id)));
-    }
-}
-
-public sealed class ExtensionRow(IExtension extension) : ObservableBase
-{
-    private bool _enabled;
-    private bool _signals;
-    private bool _isAmbient;
-    private bool _isExpanded;
-
-    public IExtension Extension { get; } = extension;
-
-    public string Name => Extension.Name;
-
-    public string Icon => Extension.Icon;
-
-    public bool Enabled
-    {
-        get => _enabled;
-        private set
-        {
-            if (SetProperty(ref _enabled, value))
-                OnPropertyChanged(nameof(NameOpacity));
-        }
-    }
-
-    public double NameOpacity => Enabled ? 1 : 0.5;
-
-    public bool Signals
-    {
-        get => _signals;
-        private set => SetProperty(ref _signals, value);
-    }
-
-    public bool IsAmbient
-    {
-        get => _isAmbient;
-        private set => SetProperty(ref _isAmbient, value);
-    }
-
-    public bool IsExpanded
-    {
-        get => _isExpanded;
-        set
-        {
-            if (SetProperty(ref _isExpanded, value))
-            {
-                OnPropertyChanged(nameof(ContentVisibility));
-                OnPropertyChanged(nameof(ExpandGlyph));
-            }
-        }
-    }
-
-    public Visibility ContentVisibility =>
-        IsExpanded ? Visibility.Visible : Visibility.Collapsed;
-
-    public string ExpandGlyph =>
-        IsExpanded ? "\uE70E" : "\uE70D";
-
-    public void Apply(
-        bool enabled,
-        bool signals,
-        bool isAmbient)
-    {
-        Enabled = enabled;
-        Signals = signals;
-        IsAmbient = isAmbient;
     }
 }

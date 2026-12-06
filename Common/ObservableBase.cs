@@ -1,7 +1,7 @@
 ﻿using System.ComponentModel;
 using System.Runtime.CompilerServices;
 
-namespace DesktopIsland.Extensions;
+namespace DesktopIsland.Common;
 
 public abstract class ObservableBase : INotifyPropertyChanged
 {

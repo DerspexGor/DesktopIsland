@@ -16,10 +16,3 @@ public sealed record DockNotification(
     double? Progress = null,
     Action? OnClick = null,
     ImageSource? Image = null);
-
-public interface INotificationSink
-{
-    void Post(DockNotification notification);
-    void Withdraw(string key);
-    void WithdrawAll();
-}

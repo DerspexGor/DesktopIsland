@@ -2,9 +2,7 @@
     x:Class="DesktopIsland.Extensions.Docker.ExpandView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:local="using:DesktopIsland.Extensions.Docker"
-    Loaded="OnLoaded"
-    Unloaded="OnUnloaded">
+    xmlns:local="using:DesktopIsland.Extensions.Docker">
 
     <Grid RowSpacing="12">
         <Grid.RowDefinitions>
@@ -23,8 +21,7 @@
                 <TextBlock Text="Docker" Style="{StaticResource SubtitleTextBlockStyle}" />
                 <TextBlock
                     Text="{x:Bind Controller.StatusText, Mode=OneWay}"
-                    Style="{StaticResource CaptionTextBlockStyle}"
-                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    Style="{StaticResource SecondaryCaptionStyle}" />
             </StackPanel>
 
             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
@@ -34,8 +31,8 @@
                     Visibility="{x:Bind Controller.IsEngineBusy, Mode=OneWay}" />
 
                 <Button
-                    Style="{StaticResource SubtleButtonStyle}"
-                    Width="32" Height="32" Padding="0"
+                    Style="{StaticResource IconButtonStyle}"
+                    Width="32" Height="32"
                     Click="OnEngineToggleClick"
                     Visibility="{x:Bind Controller.ShowStart, Mode=OneWay}"
                     ToolTipService.ToolTip="Start Docker Desktop">
@@ -43,8 +40,8 @@
                 </Button>
 
                 <Button
-                    Style="{StaticResource SubtleButtonStyle}"
-                    Width="32" Height="32" Padding="0"
+                    Style="{StaticResource IconButtonStyle}"
+                    Width="32" Height="32"
                     Visibility="{x:Bind Controller.IsStopped, Mode=OneWay}"
                     ToolTipService.ToolTip="Stop Docker Desktop">
                     <FontIcon Glyph="&#xE71A;" FontSize="14" />
@@ -53,8 +50,8 @@
                             <StackPanel Spacing="8" MaxWidth="220">
                                 <TextBlock
                                     TextWrapping="Wrap"
-                                    Text="Остановить Docker Desktop? Все контейнеры будут остановлены." />
-                                <Button Content="Остановить" Click="OnEngineToggleClick" />
+                                    Text="Stop Docker Desktop? All containers will be stopped." />
+                                <Button Content="Stop" Click="OnEngineToggleClick" />
                             </StackPanel>
                         </Flyout>
                     </Button.Flyout>
@@ -73,11 +70,11 @@
                 Glyph="&#xE7B8;" FontSize="48"
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
             <TextBlock
-                Text="Docker не запущен"
+                Text="Docker is not running"
                 Style="{StaticResource BodyStrongTextBlockStyle}"
                 TextAlignment="Center" />
             <Button
-                Content="Запустить Docker Desktop"
+                Content="Start Docker Desktop"
                 HorizontalAlignment="Center"
                 Click="OnEngineToggleClick" />
         </StackPanel>
@@ -121,14 +118,12 @@
                                     <TextBlock
                                         Grid.Column="1"
                                         Text="{x:Bind Summary, Mode=OneWay}"
-                                        Style="{StaticResource CaptionTextBlockStyle}"
-                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                        Style="{StaticResource SecondaryCaptionStyle}"
                                         VerticalAlignment="Center" />
 
                                     <Button
                                         Grid.Column="2"
-                                        Style="{StaticResource SubtleButtonStyle}"
-                                        Width="28" Height="28" Padding="0"
+                                        Style="{StaticResource IconButtonStyle}"
                                         Click="OnProjectToggleClick"
                                         IsEnabled="{x:Bind IsIdle, Mode=OneWay}"
                                         ToolTipService.ToolTip="{x:Bind GroupTooltip, Mode=OneWay}">
@@ -164,10 +159,7 @@
                                                     MaxLines="1" />
                                                 <TextBlock
                                                     Text="{x:Bind StatusText, Mode=OneWay}"
-                                                    Style="{StaticResource CaptionTextBlockStyle}"
-                                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                                    TextTrimming="CharacterEllipsis"
-                                                    MaxLines="1" />
+                                                    Style="{StaticResource SecondaryCaptionStyle}" />
                                             </StackPanel>
 
                                             <StackPanel
@@ -180,15 +172,13 @@
                                                     TextAlignment="Right" />
                                                 <TextBlock
                                                     Text="{x:Bind MemoryText, Mode=OneWay}"
-                                                    Style="{StaticResource CaptionTextBlockStyle}"
-                                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                    Style="{StaticResource SecondaryCaptionStyle}"
                                                     TextAlignment="Right" />
                                             </StackPanel>
 
                                             <Button
                                                 Grid.Column="3"
-                                                Style="{StaticResource SubtleButtonStyle}"
-                                                Width="28" Height="28" Padding="0"
+                                                Style="{StaticResource IconButtonStyle}"
                                                 Click="OnContainerToggleClick"
                                                 IsEnabled="{x:Bind IsIdle, Mode=OneWay}"
                                                 ToolTipService.ToolTip="{x:Bind ActionTooltip, Mode=OneWay}">

@@ -18,6 +18,10 @@
                 <Setter Property="Padding" Value="0" />
             </Style>
 
+            <Style x:Key="SecondaryCaptionStyle" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
+                <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+            </Style>
+
             <Style x:Key="IconButtonLargeStyle" TargetType="Button" BasedOn="{StaticResource IconButtonStyle}">
                 <Setter Property="Width" Value="40" />
                 <Setter Property="Height" Value="40" />

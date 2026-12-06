@@ -52,8 +52,7 @@ public static partial class WindowHelper
         if (show)
             flags |= SWP_SHOWWINDOW;
 
-        uint dpi = GetDpiForWindow(taskbar);
-        double scale = dpi == 0 ? 1.0 : dpi / 96.0;
+        double scale = GetScale(taskbar);
 
         int margin = ToPx(verticalMarginDip, scale);
 

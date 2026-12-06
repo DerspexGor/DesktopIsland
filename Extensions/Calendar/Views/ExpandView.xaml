@@ -1,5 +1,5 @@
 <UserControl
-    x:Class="DesktopIsland.Extensions.Calendar.Views.ExpandView"
+    x:Class="DesktopIsland.Extensions.Calendar.ExpandView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
@@ -13,8 +13,7 @@
             <TextBlock Text="Calendar" Style="{StaticResource SubtitleTextBlockStyle}" />
             <TextBlock
                 Text="Your schedule"
-                Style="{StaticResource CaptionTextBlockStyle}"
-                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                Style="{StaticResource SecondaryCaptionStyle}" />
         </StackPanel>
 
         <StackPanel
@@ -36,8 +35,7 @@
 
                 <TextBlock
                     Text="Calendar extension placeholder"
-                    Style="{StaticResource CaptionTextBlockStyle}"
-                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Style="{StaticResource SecondaryCaptionStyle}"
                     TextAlignment="Center" />
             </StackPanel>
         </StackPanel>

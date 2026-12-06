@@ -1,5 +1,4 @@
-﻿using DesktopIsland.Extensions.Calendar.Views;
-using Microsoft.UI.Xaml;
+﻿using Microsoft.UI.Xaml;
 
 namespace DesktopIsland.Extensions.Calendar;
 

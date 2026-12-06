@@ -7,11 +7,13 @@ namespace DesktopIsland.Services;
 
 public static partial class WindowHelper
 {
-    private static double GetScale(Window window)
+    private static double GetScale(IntPtr hwnd)
     {
-        uint dpi = GetDpiForWindow(WindowNative.GetWindowHandle(window));
+        uint dpi = GetDpiForWindow(hwnd);
         return dpi == 0 ? 1.0 : dpi / 96.0;
     }
+
+    private static double GetScale(Window window) => GetScale(WindowNative.GetWindowHandle(window));
 
     private static RectInt32 GetWorkArea(Window window) =>
         DisplayArea.GetFromWindowId(window.AppWindow.Id, DisplayAreaFallback.Primary).WorkArea;

@@ -1,5 +1,5 @@
 <UserControl
-    x:Class="DesktopIsland.Extensions.Music.Views.DockView"
+    x:Class="DesktopIsland.Extensions.Music.DockView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
@@ -36,8 +36,7 @@
                 MaxLines="1" />
             <TextBlock
                 Text="{x:Bind Controller.Artist, Mode=OneWay}"
-                Style="{StaticResource CaptionTextBlockStyle}"
-                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Style="{StaticResource SecondaryCaptionStyle}"
                 TextTrimming="CharacterEllipsis"
                 MaxLines="1" />
         </StackPanel>
@@ -51,21 +50,21 @@
 
             <Button
                 Style="{StaticResource IconButtonStyle}"
-                Click="OnPreviousClicked"
+                Click="{x:Bind Controller.Previous}"
                 IsEnabled="{x:Bind Controller.IsAvailable, Mode=OneWay}">
                 <FontIcon Glyph="&#xE100;" FontSize="12" />
             </Button>
 
             <Button
                 Style="{StaticResource IconButtonStyle}"
-                Click="OnPlayPauseClicked"
+                Click="{x:Bind Controller.TogglePlayPause}"
                 IsEnabled="{x:Bind Controller.IsAvailable, Mode=OneWay}">
                 <FontIcon Glyph="{x:Bind Controller.PlaybackGlyph, Mode=OneWay}" FontSize="12" />
             </Button>
 
             <Button
                 Style="{StaticResource IconButtonStyle}"
-                Click="OnNextClicked"
+                Click="{x:Bind Controller.Next}"
                 IsEnabled="{x:Bind Controller.IsAvailable, Mode=OneWay}">
                 <FontIcon Glyph="&#xE101;" FontSize="12" />
             </Button>
