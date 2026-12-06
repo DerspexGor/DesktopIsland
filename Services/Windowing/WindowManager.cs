@@ -32,8 +32,19 @@ public sealed partial class WindowManager
 
     // ───────────── Dock ─────────────
 
+    private static bool IsTaskbarVertical() =>
+        WindowHelper.GetTaskbarEdge() is TaskbarEdge.Left or TaskbarEdge.Right;
+
     public void ShowDock()
     {
+        // Пользователь хочет Dock, но на боковой панели он не помещается: ждём, пока WatchDock вернёт его
+        if (IsTaskbarVertical())
+        {
+            _isDockVisible = true;
+            DockVisibilityChanged?.Invoke();
+            return;
+        }
+
         if (_dockWindow is null)
         {
             // DockWindow сам встраивается в панель и показывается в конструкторе
@@ -62,11 +73,20 @@ public sealed partial class WindowManager
     // Если Explorer перезапущен, панель задач пересоздана и дочернее окно уничтожено вместе со старой.
     private void WatchDock()
     {
-        if (_dockWindow is null)
+        if (!_isDockVisible)
             return;
 
-        if (WindowHelper.IsAlive(_dockWindow.Handle))
-            _dockWindow.PlaceInTaskbar();
+        if (IsTaskbarVertical())
+        {
+            if (_dockWindow is not null)
+                WindowHelper.SetVisible(_dockWindow, false);
+            return;
+        }
+
+        if (_dockWindow is null)
+            ShowDock();                                 // вернулись на горизонтальную панель
+        else if (WindowHelper.IsAlive(_dockWindow.Handle))
+            _dockWindow.PlaceInTaskbar(show: true);     // show заодно возвращает скрытый на боковой панели Dock
         else
             RecoverDock(_dockWindow);
     }
@@ -84,10 +104,9 @@ public sealed partial class WindowManager
 
     public void HideDock()
     {
-        if (_dockWindow is null)
-            return;
+        if (_dockWindow is not null)
+            WindowHelper.SetVisible(_dockWindow, false);
 
-        WindowHelper.SetVisible(_dockWindow, false);
         _isDockVisible = false;
         DockVisibilityChanged?.Invoke();
     }
@@ -109,6 +128,7 @@ public sealed partial class WindowManager
         if (extensionId is not null)
             window.SelectExtension(extensionId);
 
+        window.Reposition();
         WindowHelper.SetVisible(window, true);
         _isExpandVisible = true;
         ExpandStateChanged?.Invoke();

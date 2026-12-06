@@ -15,6 +15,9 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>
+  <ItemGroup>
+    <None Remove="UI\Settings\Pages\AboutPage.xaml" />
+  </ItemGroup>
 
   <ItemGroup>
     <Content Include="Assets\SplashScreen.scale-200.png" />
@@ -30,6 +33,10 @@
 
   <ItemGroup>
     <Manifest Include="$(ApplicationManifest)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="Extensions\Music\Views\DockView.xaml.translate.cs" />
   </ItemGroup>
 <ItemGroup>
 	<Using Include="DesktopIsland.Common" />
@@ -64,6 +71,12 @@
 		<Compile Remove="Extensions\Playground\**" />
 		<Page Remove="Extensions\Playground\**" />
 	</ItemGroup>
+
+	<ItemGroup>
+	  <Page Update="UI\Settings\Pages\AboutPage.xaml">
+	    <Generator>MSBuild:Compile</Generator>
+	  </Page>
+	</ItemGroup>
 	
   <!--
     Defining the "HasPackageAndPublishMenuAddedByProject" property here allows the Solution
@@ -87,5 +100,6 @@
     <GenerateTestArtifacts>False</GenerateTestArtifacts>
     <AppxBundle>Never</AppxBundle>
     <HoursBetweenUpdateChecks>0</HoursBetweenUpdateChecks>
+    <PackageCertificateThumbprint>D0A4AD5C84B978583ACEC8FAADBBB4DBD3A96486</PackageCertificateThumbprint>
   </PropertyGroup>
 </Project>

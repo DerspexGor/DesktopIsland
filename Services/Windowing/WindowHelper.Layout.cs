@@ -1,9 +1,12 @@
 ﻿using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
+using System.Runtime.InteropServices;
 using Windows.Graphics;
 using WinRT.Interop;
 
 namespace DesktopIsland.Services;
+
+public enum TaskbarEdge { Bottom, Top, Left, Right }
 
 public static partial class WindowHelper
 {
@@ -40,10 +43,14 @@ public static partial class WindowHelper
         int width = Math.Min(ToPx(widthDip, scale), area.Width - margin * 2);
         int height = Math.Min(ToPx(heightDip, scale), area.Height - margin * 2 - offset);
 
+        int y = GetTaskbarEdge() == TaskbarEdge.Top
+            ? area.Y + margin
+            : area.Y + area.Height - margin - offset - height;
+
         return new RectInt32
         {
             X = area.X + margin,
-            Y = area.Y + area.Height - margin - offset - height,
+            Y = y,
             Width = Math.Max(width, 1),
             Height = Math.Max(height, 1)
         };
@@ -66,4 +73,21 @@ public static partial class WindowHelper
             Height = height
         };
     }
+
+    public static TaskbarEdge GetTaskbarEdge()
+    {
+        var data = new APPBARDATA { cbSize = (uint)Marshal.SizeOf<APPBARDATA>() };
+
+        if (SHAppBarMessage(ABM_GETTASKBARPOS, ref data) == 0)
+            return TaskbarEdge.Bottom;
+
+        return data.uEdge switch
+        {
+            0 => TaskbarEdge.Left,
+            1 => TaskbarEdge.Top,
+            2 => TaskbarEdge.Right,
+            _ => TaskbarEdge.Bottom
+        };
+    }
+
 }

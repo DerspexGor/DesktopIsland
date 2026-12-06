@@ -4,21 +4,22 @@ namespace DesktopIsland.Extensions.Music;
 
 /// <summary>
 /// Сигнал о смене трека: дедуп по Title + Artist, без сигнала до первой загрузки.
-/// Seen и Announce разделены намеренно: обложка грузится асинхронно, а флаг ожидания
-/// переживает отменённые (Stale) обновления.
+/// После нового трека Announce шлёт сигнал ещё CoverWindow: обложка может прийти позже
+/// заглушки (браузеры), повторный Post с тем же Key её заменяет.
 /// </summary>
 internal sealed class TrackSignals(INotificationSink sink)
 {
     private const string Key = "track";
+    private static readonly TimeSpan CoverWindow = TimeSpan.FromSeconds(3);
 
-    private string? _lastTrack;        // Title + Artist последнего известного трека
-    private bool _baselineReady;       // true после первой загрузки: до неё сигналов нет
-    private bool _announcePending;
+    private string? _lastTrack;                 // Title + Artist последнего известного трека
+    private bool _baselineReady;                // true после первой загрузки: до неё сигналов нет
+    private DateTimeOffset _announceUntil;      // до этого момента Announce отправляет сигнал
 
     /// <summary>Первая загрузка завершена: дальше смена трека даёт сигнал.</summary>
     public void MarkBaselineReady() => _baselineReady = true;
 
-    /// <summary>Трек увидели (обложка ещё не готова). Если он новый, сигнал ждёт Announce.</summary>
+    /// <summary>Трек увидели (обложка ещё не готова). Если он новый, открывается окно для Announce.</summary>
     public void Seen(string title, string artist)
     {
         string key = $"{title}\u0001{artist}";
@@ -28,16 +29,14 @@ internal sealed class TrackSignals(INotificationSink sink)
         _lastTrack = key;
 
         if (_baselineReady)
-            _announcePending = true;
+            _announceUntil = DateTimeOffset.UtcNow + CoverWindow;
     }
 
-    /// <summary>Обложка загружена или её нет: отправить сигнал, если он ожидает.</summary>
+    /// <summary>Обложка загружена или её нет: отправить сигнал, пока окно открыто.</summary>
     public void Announce(string title, string artist, ImageSource? cover)
     {
-        if (!_announcePending)
+        if (DateTimeOffset.UtcNow > _announceUntil)
             return;
-
-        _announcePending = false;
 
         sink.Post(new DockNotification(
             Key: Key,

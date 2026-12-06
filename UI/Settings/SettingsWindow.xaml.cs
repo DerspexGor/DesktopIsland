@@ -30,36 +30,8 @@ public sealed partial class SettingsWindow : Window
         {
             "general" => new GeneralPage(),
             "extensions" => new ExtensionsPage(),
-            "about" => CreatePage(
-                "About",
-                "DesktopIsland application information."
-            ),
+            "about" => new AboutPage(),
             _ => new GeneralPage()
-        };
-    }
-
-    private static StackPanel CreatePage(string title, string description)
-    {
-        return new StackPanel
-        {
-            Spacing = 8,
-            Children =
-            {
-                new TextBlock
-                {
-                    Text = title,
-                    FontSize = 26,
-                    FontWeight = Microsoft.UI.Text.FontWeights.SemiBold
-                },
-                new TextBlock
-                {
-                    Text = description,
-                    Foreground = (Microsoft.UI.Xaml.Media.Brush)
-                        Application.Current.Resources[
-                            "TextFillColorSecondaryBrush"
-                        ]
-                }
-            }
         };
     }
 }

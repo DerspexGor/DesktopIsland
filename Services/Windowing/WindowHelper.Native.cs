@@ -68,4 +68,19 @@ public static partial class WindowHelper
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool IsWindow(IntPtr hWnd);
+    private const uint ABM_GETTASKBARPOS = 0x00000005;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct APPBARDATA
+    {
+        public uint cbSize;
+        public IntPtr hWnd;
+        public uint uCallbackMessage;
+        public uint uEdge;          // 0 left, 1 top, 2 right, 3 bottom
+        public RECT rc;
+        public IntPtr lParam;
+    }
+
+    [LibraryImport("shell32.dll")]
+    private static partial nuint SHAppBarMessage(uint dwMessage, ref APPBARDATA pData);
 }

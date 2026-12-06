@@ -5,10 +5,11 @@
     Title="DesktopIsland">
 
     <Grid
+        x:Name="DockRoot"
         PointerEntered="OnDockPointerEntered"
         PointerExited="OnDockPointerExited">
-        
-        <!-- Подсветка при наведении: на весь Dock, без учёта Padding -->
+
+        <!-- Hover background -->
         <Border
             x:Name="HoverBackground"
             CornerRadius="8"
@@ -43,29 +44,39 @@
                     </Grid.ColumnDefinitions>
 
                     <Grid VerticalAlignment="Center">
-                        <FontIcon x:Name="SignalIcon" FontSize="16" />
+                        <FontIcon
+                            x:Name="SignalIcon"
+                            FontSize="16" />
+
                         <Border
                             x:Name="SignalCoverBox"
-                            Width="32" Height="32"
+                            Width="32"
+                            Height="32"
                             CornerRadius="6"
                             Visibility="Collapsed" />
                     </Grid>
 
-                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <StackPanel
+                        Grid.Column="1"
+                        VerticalAlignment="Center">
+
                         <TextBlock
                             x:Name="SignalTitle"
                             Style="{StaticResource CaptionTextBlockStyle}"
                             FontWeight="SemiBold"
                             TextTrimming="CharacterEllipsis"
                             MaxLines="1" />
+
                         <TextBlock
                             x:Name="SignalSubtitle"
                             Style="{StaticResource SecondaryCaptionStyle}"
                             TextTrimming="CharacterEllipsis"
                             MaxLines="1" />
+
                         <ProgressBar
                             x:Name="SignalProgress"
-                            Minimum="0" Maximum="1"
+                            Minimum="0"
+                            Maximum="1"
                             Margin="0,2,0,0"
                             Visibility="Collapsed" />
                     </StackPanel>

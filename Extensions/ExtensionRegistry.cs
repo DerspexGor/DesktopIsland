@@ -6,12 +6,12 @@ public static class ExtensionRegistry
     {
         return
         [
-#if DEBUG
+        #if DEBUG
             new Playground.Extension(),
-#endif
+            new Calendar.Extension(),
+        #endif
             new Music.Extension(),
             new Docker.Extension(),
-            new Calendar.Extension(),
         ];
     }
 }

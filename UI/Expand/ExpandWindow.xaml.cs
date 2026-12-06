@@ -20,12 +20,7 @@ public sealed partial class ExpandWindow : Window
         WindowHelper.ConfigureOverlay(this);
 
         InitializeExtensions();
-
-        AppWindow.MoveAndResize(WindowHelper.GetBottomLeftRect(
-            this,
-            IslandLayout.ExpandWidth,
-            IslandLayout.ExpandHeight,
-            IslandLayout.ExpandMargin));
+        Reposition();
 
         Activated += OnWindowActivated;
         Closed += OnClosed;
@@ -109,6 +104,13 @@ public sealed partial class ExpandWindow : Window
         if (!App.Instance.WindowManager.IsIslandForeground())
             App.Instance.WindowManager.HideExpand();
     }
+
+    public void Reposition() =>
+        AppWindow.MoveAndResize(WindowHelper.GetBottomLeftRect(
+            this,
+            IslandLayout.ExpandWidth,
+            IslandLayout.ExpandHeight,
+            IslandLayout.ExpandMargin));
 
     private void OnClosed(object sender, WindowEventArgs args)
     {
