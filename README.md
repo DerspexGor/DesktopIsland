@@ -22,8 +22,7 @@ Built with WinUI 3 and the Windows App SDK.
 | Extension | What it does |
 |-----------|--------------|
 | **Music** | Shows the current track and cover from any player that supports Windows media controls. Play/pause, previous/next, stop, and a signal when the track changes. |
-| **Docker** | Lists containers grouped by Compose project, with status, CPU and memory. Start/stop a container or a whole project, start/stop Docker Desktop, and get a signal when a container crashes (stops you triggered yourself are ignored). Requires Docker Desktop. |
-
+| **Docker** | Lists containers grouped by Compose project, with status, CPU and memory. Start/stop a container or a whole project, and get a signal when a container crashes (stops you triggered yourself are ignored). Works with the active Docker context (a local engine reachable through a named pipe) and requires the Docker CLI. Starting and stopping Docker Desktop is available when Desktop is the active engine. |
 The order of extensions in Settings is their priority: the first enabled extension that has a Dock view
 becomes the Dock's ambient view.
 
@@ -32,6 +31,7 @@ becomes the Dock's ambient view.
 - Windows 10 (1809) or later, x64
 - A horizontal taskbar. Vertical taskbars are not supported yet.
 - The Dock is placed on the primary taskbar only.
+- Docker CLI in PATH (for the Docker extension)
 
 ## Installation
 

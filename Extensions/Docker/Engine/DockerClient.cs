@@ -14,32 +14,45 @@ public sealed record ContainerInfo(
 
 public sealed record ContainerStats(double CpuPercent, long MemoryBytes);
 
-/// <summary>Минимальный клиент Docker Engine API поверх именованного канала.</summary>
+/// <summary>
+/// Минимальный клиент Docker Engine API поверх именованного канала из endpoint активного context.
+/// Dispose отменяет незавершённые запросы (они заканчиваются OperationCanceledException).
+/// </summary>
 public sealed partial class DockerClient : IDisposable
 {
-    // Канал, который использует docker CLI (docker context inspect)
-    private const string PipeName = "dockerDesktopLinuxEngine";
     private const string ProjectLabel = "com.docker.compose.project";
     private const string ServiceLabel = "com.docker.compose.service";
     private const string NumberLabel = "com.docker.compose.container-number";
 
-    /// <summary>Есть ли сейчас канал движка. Нет канала: Docker не запущен, запрос слать не нужно.</summary>
-    public static bool IsEngineAvailable() => File.Exists(@"\\.\pipe\" + PipeName);
-
     private readonly HttpClient _http;
+    private readonly CancellationTokenSource _lifetime = new();
+    private readonly string? _localPipePath;
 
-    public DockerClient()
+    internal DockerClient(DockerEndpoint endpoint)
     {
-        var handler = new SocketsHttpHandler
+        // Локальный pipe: прямое подключение. Всё остальное (ssh://, tcp://, TLS): через CLI
+        bool direct = endpoint.TryGetPipe(out string server, out string pipeName);
+
+#if DEBUG
+        // Проверка механики dial-stdio на локальном Engine
+        if (Environment.GetEnvironmentVariable("DESKTOPISLAND_FORCE_DIAL_STDIO") == "1")
+            direct = false;
+#endif
+
+        var handler = new SocketsHttpHandler();
+
+        if (direct)
         {
-            ConnectCallback = async (_, ct) =>
+            _localPipePath = server == "." ? @"\\.\pipe\" + pipeName : null;
+
+            handler.ConnectCallback = async (_, ct) =>
             {
                 var pipe = new NamedPipeClientStream(
-                    ".", PipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
+                    server, pipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
 
                 try
                 {
-                    await pipe.ConnectAsync(2000, ct);
+                    await pipe.ConnectAsync(1000, ct);
                     return pipe;
                 }
                 catch
@@ -47,15 +60,31 @@ public sealed partial class DockerClient : IDisposable
                     await pipe.DisposeAsync();
                     throw;
                 }
-            }
-        };
+            };
+        }
+        else
+        {
+            string context = endpoint.ContextName;
+
+            // Каждое соединение это отдельный процесс docker: ограничиваем параллелизм статистики
+            handler.MaxConnectionsPerServer = 4;
+
+            handler.ConnectCallback = (_, _) =>
+                ValueTask.FromResult<Stream>(new DialStdioStream(DockerCli.StartDialStdio(context)));
+        }
 
         _http = new HttpClient(handler)
         {
-            BaseAddress = new Uri("http://localhost"), // хост не используется, запрос идёт в канал
+            BaseAddress = new Uri("http://localhost"), // хост не используется, запрос идёт в канал / процесс
             Timeout = TimeSpan.FromSeconds(30)         // stop контейнера может занять до ~10 с
         };
     }
+
+    /// <summary>
+    /// Дёшево: для локального канала проверяет, что он вообще существует.
+    /// Нет канала: Engine не запущен, запрос слать не нужно.
+    /// </summary>
+    public bool CanConnect => _localPipePath is null || File.Exists(_localPipePath);
 
     public async Task<List<ContainerInfo>> GetContainersAsync(CancellationToken ct)
     {
@@ -90,11 +119,13 @@ public sealed partial class DockerClient : IDisposable
 
     private async Task<JsonDocument> GetJsonAsync(string path, CancellationToken ct)
     {
-        using var response = await _http.GetAsync(path, ct);
-        response.EnsureSuccessStatusCode();
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, _lifetime.Token);
 
-        await using var stream = await response.Content.ReadAsStreamAsync(ct);
-        return await JsonDocument.ParseAsync(stream, cancellationToken: ct);
+        using var response = await _http.GetAsync(path, linked.Token);
+        await EnsureSuccessAsync(response, linked.Token);
+
+        await using var stream = await response.Content.ReadAsStreamAsync(linked.Token);
+        return await JsonDocument.ParseAsync(stream, cancellationToken: linked.Token);
     }
 
     private static string? Label(JsonElement labels, string key) =>
@@ -126,17 +157,64 @@ public sealed partial class DockerClient : IDisposable
         return new ContainerStats(cpu, (long)Math.Max(usage - cache, 0));
     }
 
+    /// <summary>
+    /// Ошибка Engine с текстом демона ({"message": "..."}) вместо безликого EnsureSuccessStatusCode.
+    /// StatusCode сохраняется: по нему Controller отличает, например, 503 Docker Desktop.
+    /// </summary>
+    private static async Task EnsureSuccessAsync(HttpResponseMessage response, CancellationToken ct)
+    {
+        if (response.IsSuccessStatusCode)
+            return;
+
+        string? message = null;
+
+        try
+        {
+            string body = (await response.Content.ReadAsStringAsync(ct)).Trim();
+
+            if (body.Length > 0)
+            {
+                try
+                {
+                    using var doc = JsonDocument.Parse(body);
+
+                    if (doc.RootElement.ValueKind == JsonValueKind.Object
+                        && doc.RootElement.TryGetProperty("message", out var m))
+                    {
+                        message = m.GetString();
+                    }
+                }
+                catch (JsonException)
+                {
+                    message = body;     // тело не JSON: показываем как есть
+                }
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // тело не прочиталось: хватит кода статуса
+        }
+
+        message = string.IsNullOrWhiteSpace(message)
+            ? $"Engine returned {(int)response.StatusCode}"
+            : message.Trim();
+
+        throw new HttpRequestException(message, null, response.StatusCode);
+    }
+
     public Task StartAsync(string id, CancellationToken ct) => PostAsync($"/containers/{id}/start", ct);
 
     public Task StopAsync(string id, CancellationToken ct) => PostAsync($"/containers/{id}/stop", ct);
 
     private async Task PostAsync(string path, CancellationToken ct)
     {
-        using var response = await _http.PostAsync(path, null, ct);
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, _lifetime.Token);
+
+        using var response = await _http.PostAsync(path, null, linked.Token);
 
         // 204 = выполнено, 304 = уже в нужном состоянии
         if (response.StatusCode != HttpStatusCode.NotModified)
-            response.EnsureSuccessStatusCode();
+            await EnsureSuccessAsync(response, linked.Token);
     }
 
     /// <summary>Достаёт число по пути из JSON, либо null, если какого-то поля нет.</summary>
@@ -151,5 +229,11 @@ public sealed partial class DockerClient : IDisposable
         return element.ValueKind == JsonValueKind.Number ? element.GetDouble() : null;
     }
 
-    public void Dispose() => _http.Dispose();
+    public void Dispose()
+    {
+        // Сначала отмена: незавершённые запросы заканчиваются чисто, а не обрывом соединения.
+        // _lifetime намеренно не освобождается: на него могут ссылаться linked-токены этих запросов.
+        _lifetime.Cancel();
+        _http.Dispose();
+    }
 }

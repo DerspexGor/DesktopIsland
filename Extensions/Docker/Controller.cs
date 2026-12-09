@@ -1,19 +1,29 @@
 ﻿using System.Collections.ObjectModel;
 using System.Diagnostics;
+using System.Net;
 
 namespace DesktopIsland.Extensions.Docker;
 
 public sealed partial class Controller : ObservableBase, IDisposable
 {
     private IExtensionHost? _host;
-    public enum EngineState { Unknown, Stopped, Starting, Running, Stopping }
+    public enum EngineState { Unknown, Unavailable, Starting, Running, Stopping }
     private EngineState _engineState = EngineState.Unknown;
     public bool IsEngineBusy => Engine is EngineState.Starting or EngineState.Stopping;
-    public bool ShowStart => Engine is EngineState.Stopped or EngineState.Unknown;
+    public bool ShowStart => CanManageDesktop && Engine == EngineState.Unavailable && !IsDesktopPaused;
+    public bool ShowStop => CanManageDesktop && Engine == EngineState.Running;
     public bool IsRunning => Engine == EngineState.Running;
-    public bool IsStopped => Engine == EngineState.Stopped;
+    public bool IsUnavailable => Engine == EngineState.Unavailable;
     private CancellationTokenSource _cts = new();
     private bool _running;
+    private bool _isCliMissing;
+
+    /// <summary>docker CLI не найден. Это не состояние Engine: пока CLI нет, про Engine ничего не известно.</summary>
+    public bool IsCliMissing
+    {
+        get => _isCliMissing;
+        private set => SetProperty(ref _isCliMissing, value);
+    }
 
     public EngineState Engine
     {
@@ -24,17 +34,33 @@ public sealed partial class Controller : ObservableBase, IDisposable
             OnPropertyChanged(nameof(IsEngineBusy));
             OnPropertyChanged(nameof(ShowStart));
             OnPropertyChanged(nameof(IsRunning));
-            OnPropertyChanged(nameof(IsStopped));
+            OnPropertyChanged(nameof(IsUnavailable));
+            OnPropertyChanged(nameof(ShowStop));
         }
     }
 
     private static readonly TimeSpan ListInterval = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan StatsInterval = TimeSpan.FromSeconds(3);
 
-    private readonly DockerClient _docker = new();
+    // Context перечитывается не реже, чем раз в ContextTtl: `docker context update` не трогает config.json
+    private static readonly TimeSpan ContextTtl = TimeSpan.FromSeconds(10);
+
+    // После сбоя подключения к не-pipe context (ssh, tcp) не пытаемся снова сразу: каждая попытка запускает docker/ssh
+    private static readonly TimeSpan RemoteRetry = TimeSpan.FromSeconds(15);
+    private DateTime _retryAfter = DateTime.MinValue;
+
+    // Подключение к Engine активного context. Меняется только в RefreshAsync (под _refreshGate),
+    // поэтому опросы не гоняются друг с другом. Всё на UI-потоке.
+    private readonly SemaphoreSlim _refreshGate = new(1, 1);
+    private DockerEndpoint? _endpoint;
+    private DockerClient? _docker;
+    private DateTime _resolvedAt = DateTime.MinValue;
+    private DateTime _configStamp;
 
     private CrashSignals? _signals;
     private string _statusText = "Connecting…";
+    private string _unavailableReason = "";
+    private string _contextName = "";
     private bool _statsActive;
 
     private readonly ContainerGroups _groups = new();
@@ -45,6 +71,65 @@ public sealed partial class Controller : ObservableBase, IDisposable
         get => _statusText;
         private set => SetProperty(ref _statusText, value);
     }
+
+    /// <summary>Почему Engine недоступен (показывается под заголовком панели).</summary>
+    public string UnavailableReason
+    {
+        get => _unavailableReason;
+        private set => SetProperty(ref _unavailableReason, value);
+    }
+
+    public string ContextName
+    {
+        get => _contextName;
+        private set
+        {
+            if (SetProperty(ref _contextName, value))
+                OnPropertyChanged(nameof(ContextTooltip));
+        }
+    }
+
+    private bool _canManageDesktop;
+
+    /// <summary>
+    /// Docker Desktop можно запускать и останавливать отсюда: активный endpoint принадлежит Desktop
+    /// и команды `docker desktop` выполняются. Необязательная интеграция.
+    /// </summary>
+    public bool CanManageDesktop
+    {
+        get => _canManageDesktop;
+        private set
+        {
+            if (!SetProperty(ref _canManageDesktop, value)) return;
+
+            if (!value)
+                IsDesktopPaused = false;
+
+            OnPropertyChanged(nameof(ShowStart));
+            OnPropertyChanged(nameof(ShowStop));
+        }
+    }
+
+    // 503 может быть по разным причинам: CLI спрашиваем не чаще, чем раз в PauseCheckInterval
+    private static readonly TimeSpan PauseCheckInterval = TimeSpan.FromSeconds(5);
+    private DateTime _pauseCheckedAt = DateTime.MinValue;
+    private bool _isDesktopPaused;
+
+    /// <summary>
+    /// Docker Desktop на паузе. `docker desktop start` её не снимает: возобновить можно только
+    /// в самом Desktop (меню или Dashboard).
+    /// </summary>
+    public bool IsDesktopPaused
+    {
+        get => _isDesktopPaused;
+        private set
+        {
+            if (SetProperty(ref _isDesktopPaused, value))
+                OnPropertyChanged(nameof(ShowStart));
+        }
+    }
+
+    public string? ContextTooltip => ContextName.Length > 0 ? $"Context: {ContextName}" : null;
 
     private void Start()
     {
@@ -64,7 +149,9 @@ public sealed partial class Controller : ObservableBase, IDisposable
 
         _cts.Cancel();
 
+        ResetConnection();
         _groups.Apply([]);
+        IsCliMissing = false;
         Engine = EngineState.Unknown;
         StatusText = "Connecting…";
         _signals?.Reset();      // _unseen = 0
@@ -107,8 +194,132 @@ public sealed partial class Controller : ObservableBase, IDisposable
         _host?.EnabledChanged -= OnEnabledChanged;
 
         _cts.Cancel();
-        _docker.Dispose();
+        _docker?.Dispose();
         _cts.Dispose();
+    }
+
+    // ───────────── Подключение к Engine ─────────────
+
+    /// <summary>Выбросить клиент: следующая попытка создаст новый (старый pooled-коннект мог протухнуть).</summary>
+    private void DropClient()
+    {
+        _docker?.Dispose();
+        _docker = null;
+    }
+
+    private void ResetConnection()
+    {
+        DropClient();
+        _endpoint = null;
+        CanManageDesktop = false;
+        _retryAfter = DateTime.MinValue;
+        _resolvedAt = DateTime.MinValue;
+        ContextName = "";
+    }
+
+    /// <summary>
+    /// Переключается на endpoint. Другой context = другой Engine: клиент, список и сигналы прежнего не нужны.
+    /// Незавершённые запросы старого клиента отменяются в его Dispose.
+    /// </summary>
+    private void UseEndpoint(DockerEndpoint? endpoint)
+    {
+        if (Equals(_endpoint, endpoint))
+            return;
+
+        bool hadEndpoint = _endpoint is not null;
+
+        DropClient();
+        _endpoint = endpoint;
+        _retryAfter = DateTime.MinValue;
+        CanManageDesktop = false;
+        ContextName = endpoint?.ContextName ?? "";
+
+        if (!hadEndpoint)
+            return;
+
+        _groups.Apply([]);
+        _signals?.Reset();
+
+        if (!IsEngineBusy)
+        {
+            Engine = EngineState.Unknown;
+            StatusText = "Connecting…";
+        }
+    }
+
+    /// <summary>
+    /// Активный context. Кэш сбрасывается, если изменился config.json, истёк ContextTtl
+    /// или предыдущее чтение не удалось (_endpoint == null).
+    /// </summary>
+    private async Task<DockerEndpoint> ResolveEndpointAsync(CancellationToken ct)
+    {
+        var stamp = DockerCli.ConfigStamp();
+
+        if (_endpoint is not null
+            && stamp == _configStamp
+            && DateTime.UtcNow - _resolvedAt < ContextTtl)
+        {
+            return _endpoint;
+        }
+
+        var endpoint = await DockerCli.GetContextAsync(null, ct);
+
+        _configStamp = stamp;      // stamp прочитан до inspect: изменение во время него заметим на следующем тике
+        _resolvedAt = DateTime.UtcNow;
+        return endpoint;
+    }
+
+    private void ShowCliMissing()
+    {
+        ResetConnection();
+        _groups.Apply([]);
+        IsCliMissing = true;
+        Engine = EngineState.Unknown;
+        StatusText = "Docker CLI not installed";
+    }
+
+    private void MarkUnavailable(string reason, string status = "Docker engine unavailable")
+    {
+        // Во время запуска/остановки Docker Desktop состояние не трогаем
+        if (IsEngineBusy)
+            return;
+
+        _groups.Apply([]);
+        UnavailableReason = reason;
+        Engine = EngineState.Unavailable;
+        StatusText = status;
+    }
+
+    private static string FirstLine(string text)
+    {
+        int end = text.IndexOfAny(['\r', '\n']);
+        return (end < 0 ? text : text[..end]).Trim();
+    }
+
+    /// <summary>
+    /// Desktop на паузе? Пока флаг стоит, CLI не запускается: снятие паузы заметит успешный запрос списка.
+    /// </summary>
+    private async Task<bool> CheckDesktopPausedAsync(CancellationToken ct)
+    {
+        if (IsDesktopPaused)
+            return true;
+
+        if (DateTime.UtcNow - _pauseCheckedAt < PauseCheckInterval)
+            return false;
+
+        _pauseCheckedAt = DateTime.UtcNow;
+
+        string? status = await DockerCli.GetDesktopStatusAsync(ct);
+        return string.Equals(status, "paused", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>HttpClient оборачивает причину в несколько исключений: показываем самую глубокую.</summary>
+    private static string InnermostMessage(Exception ex)
+    {
+        while (ex.InnerException is { } inner)
+            ex = inner;
+
+        return FirstLine(ex.Message);
     }
 
     // ───────────── Список контейнеров ─────────────
@@ -135,22 +346,84 @@ public sealed partial class Controller : ObservableBase, IDisposable
 
     private async Task UpdateAllStatsAsync(CancellationToken ct)
     {
-        if (!_statsActive)
+        var docker = _docker;
+
+        if (!_statsActive || docker is null)
             return;
 
         var running = _groups.Running.ToList();
-        await Task.WhenAll(running.Select(c => UpdateStatsAsync(c, ct)));
+        await Task.WhenAll(running.Select(c => UpdateStatsAsync(c, docker, ct)));
     }
 
     private async Task RefreshAsync(CancellationToken ct)
     {
-        List<ContainerInfo>? list = null;
+        await _refreshGate.WaitAsync(ct);
 
-        if (DockerClient.IsEngineAvailable())
+        try
+        {
+            await RefreshCoreAsync(ct);
+        }
+        finally
+        {
+            _refreshGate.Release();
+        }
+    }
+
+    private async Task RefreshCoreAsync(CancellationToken ct)
+    {
+        // CLI проверяем отдельно от Engine
+        if (!DockerCli.IsInstalled())
+        {
+            ShowCliMissing();
+            return;
+        }
+
+        IsCliMissing = false;
+
+        DockerEndpoint endpoint;
+
+        try
+        {
+            endpoint = await ResolveEndpointAsync(ct);
+        }
+        catch (DockerCliNotFoundException)
+        {
+            ShowCliMissing();
+            return;
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"Docker context: {ex.Message}");
+
+            // Активный context не прочитался: не подставляем никакой другой Engine
+            CanManageDesktop = false;
+            UseEndpoint(null);
+            MarkUnavailable($"Couldn't read the active Docker context: {FirstLine(ex.Message)}");
+            return;
+        }
+
+        UseEndpoint(endpoint);
+        // Desktop-интеграция: только если активный Engine принадлежит Desktop и его команды работают
+        CanManageDesktop = endpoint.IsDockerDesktop && await DockerCli.HasDesktopCliAsync(ct);
+
+        // Недавний сбой не-pipe context: состояние остаётся прежним до следующей попытки
+        if (DateTime.UtcNow < _retryAfter)
+            return;
+
+        var docker = _docker ??= new DockerClient(endpoint);
+        List<ContainerInfo>? list = null;
+        Exception? failure = null;
+        string? detail = null;
+
+        if (docker.CanConnect)
         {
             try
             {
-                list = await _docker.GetContainersAsync(ct);
+                list = await docker.GetContainersAsync(ct);
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
@@ -159,20 +432,39 @@ public sealed partial class Controller : ObservableBase, IDisposable
             catch (Exception ex)
             {
                 Debug.WriteLine($"Docker: {ex.Message}");
+                failure = ex;
+                detail = InnermostMessage(ex);
             }
         }
 
         if (list is null)
         {
-            // Docker недоступен. Во время запуска/остановки движка состояние не трогаем.
-            if (IsEngineBusy)
-                return;
+            // Клиент пересоздаётся при следующей попытке: после перезапуска Engine старое соединение недействительно
+            DropClient();
 
-            _groups.Apply([]);
-            Engine = EngineState.Stopped;
-            StatusText = "Docker not running";
+            if (!endpoint.TryGetPipe(out _, out _))
+                _retryAfter = DateTime.UtcNow + RemoteRetry;
+
+            // 503 от Docker Desktop: возможно, Pause. Она не снимается `docker desktop start`
+            IsDesktopPaused = CanManageDesktop
+                && failure is HttpRequestException { StatusCode: HttpStatusCode.ServiceUnavailable }
+                && await CheckDesktopPausedAsync(ct);
+
+            if (IsDesktopPaused)
+            {
+                MarkUnavailable(
+                    detail ?? "Docker Desktop is paused. Resume it from the Docker menu or Dashboard.",
+                    "Docker Desktop paused");
+                return;
+            }
+
+            string reason = $"Can't connect to the engine of context \"{endpoint.ContextName}\".";
+            MarkUnavailable(detail is null ? reason : $"{reason} {detail}");
             return;
         }
+
+        IsDesktopPaused = false;
+        UnavailableReason = "";
 
         if (!IsEngineBusy)
             Engine = EngineState.Running;
@@ -187,7 +479,7 @@ public sealed partial class Controller : ObservableBase, IDisposable
 
     public async Task ToggleEngineAsync()
     {
-        if (IsEngineBusy) return;
+        if (IsEngineBusy || !CanManageDesktop || IsDesktopPaused) return;
 
         bool start = Engine != EngineState.Running;
         Engine = start ? EngineState.Starting : EngineState.Stopping;
@@ -211,16 +503,16 @@ public sealed partial class Controller : ObservableBase, IDisposable
             Engine = EngineState.Unknown;
         }
 
-        await RefreshAsync(_cts.Token);   // сразу выставит Running / Stopped
+        await RefreshAsync(_cts.Token);   // сразу выставит Running / Unavailable
     }
 
     // ───────────── CPU и память ─────────────
 
-    private async Task UpdateStatsAsync(ContainerItem item, CancellationToken ct)
+    private async Task UpdateStatsAsync(ContainerItem item, DockerClient docker, CancellationToken ct)
     {
         try
         {
-            item.SetStats(await _docker.GetStatsAsync(item.Id, ct));
+            item.SetStats(await docker.GetStatsAsync(item.Id, ct));
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -228,6 +520,7 @@ public sealed partial class Controller : ObservableBase, IDisposable
         }
         catch (Exception ex)
         {
+            // Включая отмену при смене context: клиент заменён, элемент скоро исчезнет из списка
             Debug.WriteLine($"Docker stats ({item.Name}): {ex.Message}");
             item.ClearStats();
         }
@@ -236,10 +529,12 @@ public sealed partial class Controller : ObservableBase, IDisposable
     // ───────────── Управление ─────────────
     private Task StartOrStop(ContainerItem c, bool stop)
     {
+        var docker = _docker ?? throw new InvalidOperationException("Docker engine is not connected");
+
         if (stop)
             _signals?.ExpectStop(c.Id);
 
-        return stop ? _docker.StopAsync(c.Id, _cts.Token) : _docker.StartAsync(c.Id, _cts.Token);
+        return stop ? docker.StopAsync(c.Id, _cts.Token) : docker.StartAsync(c.Id, _cts.Token);
     }
 
     public Task ToggleContainerAsync(ContainerItem item)
@@ -257,6 +552,10 @@ public sealed partial class Controller : ObservableBase, IDisposable
         if (project.IsBusy)
             return Task.CompletedTask;
 
+        // Compose идёт в тот же context, что и Engine API (контекст фиксируется на момент клика)
+        if (_endpoint?.ContextName is not { } context)
+            return Task.CompletedTask;
+
         bool stop = project.AllRunning;
         var targets = project.Containers.Where(c => c.IsRunning == stop).ToList();
 
@@ -272,8 +571,8 @@ public sealed partial class Controller : ObservableBase, IDisposable
             }
 
             action = () => stop
-                ? DockerCli.StopProjectAsync(project.Name, _cts.Token)
-                : DockerCli.StartProjectAsync(project.Name, _cts.Token);
+                ? DockerCli.StopProjectAsync(project.Name, context, _cts.Token)
+                : DockerCli.StartProjectAsync(project.Name, context, _cts.Token);
         }
         else
         {
@@ -296,12 +595,13 @@ public sealed partial class Controller : ObservableBase, IDisposable
         {
             await action();
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (_cts.IsCancellationRequested)
         {
             return;     // расширение выключили; finally снимет IsBusy
         }
         catch (Exception ex)
         {
+            // Включая отмену при смене context: действие шло на прежний Engine
             Debug.WriteLine($"Docker action ({name}): {ex.Message}");
         }
         finally

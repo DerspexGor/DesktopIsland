@@ -21,6 +21,7 @@
                 <TextBlock Text="Docker" Style="{StaticResource SubtitleTextBlockStyle}" />
                 <TextBlock
                     Text="{x:Bind Controller.StatusText, Mode=OneWay}"
+                    ToolTipService.ToolTip="{x:Bind Controller.ContextTooltip, Mode=OneWay}"
                     Style="{StaticResource SecondaryCaptionStyle}" />
             </StackPanel>
 
@@ -42,8 +43,9 @@
                 <Button
                     Style="{StaticResource IconButtonStyle}"
                     Width="32" Height="32"
-                    Visibility="{x:Bind Controller.IsStopped, Mode=OneWay}"
+                    Visibility="{x:Bind Controller.ShowStop, Mode=OneWay}"
                     ToolTipService.ToolTip="Stop Docker Desktop">
+
                     <FontIcon Glyph="&#xE71A;" FontSize="14" />
                     <Button.Flyout>
                         <Flyout x:Name="StopFlyout">
@@ -59,24 +61,55 @@
             </StackPanel>
         </Grid>
 
-        <!-- Docker не запущен -->
+        <!-- Engine unavailable -->
         <StackPanel
             Grid.Row="1"
             Spacing="12"
             VerticalAlignment="Center"
             HorizontalAlignment="Center"
-            Visibility="{x:Bind Controller.IsStopped, Mode=OneWay}">
+            Visibility="{x:Bind Controller.IsUnavailable, Mode=OneWay}">
+
             <FontIcon
                 Glyph="&#xE7B8;" FontSize="48"
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
             <TextBlock
-                Text="Docker is not running"
+                Text="{x:Bind Controller.StatusText, Mode=OneWay}"
                 Style="{StaticResource BodyStrongTextBlockStyle}"
                 TextAlignment="Center" />
+            <TextBlock
+                Text="{x:Bind Controller.UnavailableReason, Mode=OneWay}"
+                Style="{StaticResource SecondaryCaptionStyle}"
+                TextWrapping="Wrap"
+                TextAlignment="Center"
+                MaxWidth="280" />
             <Button
                 Content="Start Docker Desktop"
                 HorizontalAlignment="Center"
+                Visibility="{x:Bind Controller.ShowStart, Mode=OneWay}"
                 Click="OnEngineToggleClick" />
+        </StackPanel>
+
+        <!-- Docker CLI not found -->
+        <StackPanel
+            Grid.Row="1"
+            Spacing="12"
+            VerticalAlignment="Center"
+            HorizontalAlignment="Center"
+            Visibility="{x:Bind Controller.IsCliMissing, Mode=OneWay}">
+            
+            <FontIcon
+                Glyph="&#xE7B8;" FontSize="48"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            <TextBlock
+                Text="Docker CLI not installed"
+                Style="{StaticResource BodyStrongTextBlockStyle}"
+                TextAlignment="Center" />
+            <TextBlock
+                Text="Install Docker and make sure the docker command is available in PATH."
+                Style="{StaticResource SecondaryCaptionStyle}"
+                TextWrapping="Wrap"
+                TextAlignment="Center"
+                MaxWidth="260" />
         </StackPanel>
 
         <!-- Projects -->
