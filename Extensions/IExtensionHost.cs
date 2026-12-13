@@ -20,5 +20,11 @@ public interface IExtensionHost
     bool IsEnabled { get; }
     event Action<bool>? EnabledChanged;
 
+    /// <summary>
+    /// Это расширение сейчас выбранное Ambient: его вид уже в Dock. Решение «слать ли Signal,
+    /// который дублирует Ambient» принимает само расширение. Читается на UI-потоке.
+    /// </summary>
+    bool IsAmbientActive { get; }
+
     void OpenExpand(string? extensionId = null);
 }

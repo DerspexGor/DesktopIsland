@@ -474,7 +474,7 @@ public sealed partial class Controller : ObservableBase, IDisposable
         _active = true;
 
         // Заново: базовая линия сбрасывается, после включения сигнал о текущем треке не нужен
-        _signals = new TrackSignals(_host!.Notifications);
+        _signals = new TrackSignals(_host!);
         _ = InitializeAsync();
     }
 

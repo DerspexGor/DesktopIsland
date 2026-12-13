@@ -32,7 +32,7 @@ public sealed partial class TrayIconService : IDisposable
             MenuActivation = PopupActivationMode.LeftOrRightClick
         };
 
-        App.Instance.WindowManager.DockVisibilityChanged += UpdateDockMenuItem;
+        App.Instance.WindowManager.ManualHiddenChanged += UpdateDockMenuItem;
 
         UpdateDockMenuItem();
 
@@ -71,14 +71,14 @@ public sealed partial class TrayIconService : IDisposable
     private void UpdateDockMenuItem()
     {
         _dockVisibilityItem.Text =
-            App.Instance.WindowManager.IsDockVisible
-                ? "Hide Dock"
-                : "Show Dock";
+            App.Instance.WindowManager.IsManuallyHidden
+                ? "Show Dock"
+                : "Hide Dock";
     }
 
     public void Dispose()
     {
-        App.Instance.WindowManager.DockVisibilityChanged -= UpdateDockMenuItem;
+        App.Instance.WindowManager.ManualHiddenChanged -= UpdateDockMenuItem;
         _taskbarIcon.Dispose();
     }
 

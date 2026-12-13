@@ -8,8 +8,9 @@ Built with WinUI 3 and the Windows App SDK.
 
 ## Features
 
-- **Dock** embedded in the taskbar. It shows the ambient view of one extension
-  and temporarily switches to a notification when an extension has something to say.
+- **Dock** embedded in the taskbar. It shows the ambient view of one extension and temporarily
+  switches to a notification when an extension has something to say. The Dock can hide itself
+  when there is nothing to show (Settings → General → Hide Dock when idle).
 - **Expand** panel opens from the Dock and hosts the full view of each extension.
 - **Signals**: notifications from any extension, with priorities, transient or persistent
   mode, a queue, and a `+N` badge for the rest.
@@ -23,8 +24,12 @@ Built with WinUI 3 and the Windows App SDK.
 |-----------|--------------|
 | **Music** | Shows the current track and cover from any player that supports Windows media controls. Play/pause, previous/next, stop, and a signal when the track changes. |
 | **Docker** | Lists containers grouped by Compose project, with status, CPU and memory. Start/stop a container or a whole project, and get a signal when a container crashes (stops you triggered yourself are ignored). Works with the active Docker context (a local engine reachable through a named pipe) and requires the Docker CLI. Starting and stopping Docker Desktop is available when Desktop is the active engine. |
-The order of extensions in Settings is their priority: the first enabled extension that has a Dock view
-becomes the Dock's ambient view.
+The order of extensions in Settings is their priority: the first enabled extension that currently
+has something to show becomes the Dock's ambient view. Music has something to show while a media
+session exists (a paused player counts). Docker has something to show while the engine is running,
+starting or stopping, or Docker Desktop is paused; when the engine goes away the Dock keeps it for
+20 seconds before switching. With Hide Dock when idle on, the Dock hides 1.5 seconds after the last
+thing to show disappears and returns on its own. Hide Dock from the tray keeps it hidden regardless.
 
 ## Requirements
 
@@ -58,6 +63,10 @@ An extension implements `IExtension` (`Extensions/IExtension.cs`):
 
 - `CreateExpandView()` returns the full view shown in the Expand panel.
 - `CreateDockView()` (optional) and `HasAmbient` make it a candidate for the Dock's ambient view.
+  `HasAmbient` may change at runtime: raise `AmbientChanged`, and use `AmbientGrace` to keep the
+  view for a moment when the source drops briefly.
+- `IExtensionHost.IsAmbientActive` tells the extension that its view is in the Dock right now,
+  so it can skip signals that would only repeat what the Dock already shows.
 - `Initialize(IExtensionHost host)` gives access to the signal sink, the Expand state and the enabled state.
 - `MaxPriority` caps the priority of the signals it can send.
 

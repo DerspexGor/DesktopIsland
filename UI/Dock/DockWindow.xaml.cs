@@ -19,7 +19,7 @@ public sealed partial class DockWindow : Window
     private readonly NotificationHub _hub = App.Instance.Notifications;
 
     private Storyboard? _hoverStoryboard;
-    private IExtension? _ambient;
+    private readonly Dictionary<IExtension, FrameworkElement> _dockViews = [];
     private bool _compact;
 
     public DockWindow()
@@ -33,16 +33,16 @@ public sealed partial class DockWindow : Window
         // Track actual Dock height.
         DockRoot.SizeChanged += OnDockSizeChanged;
 
-        _ambient = App.Instance.AmbientExtension;
-        SetDockContent(_ambient?.CreateDockView());
+        ApplyAmbient();
 
-        App.Instance.Settings.Changed += OnSettingsChanged;
+        App.Instance.Ambient.Changed += ApplyAmbient;
+        App.Instance.Settings.Changed += ApplyAmbient;
         _hub.Changed += OnSignalsChanged;
 
         Closed += (_, _) =>
         {
             _hub.Changed -= OnSignalsChanged;
-            App.Instance.Settings.Changed -= OnSettingsChanged;
+            App.Instance.Ambient.Changed -= ApplyAmbient;
             DockRoot.SizeChanged -= OnDockSizeChanged;
         };
 
@@ -51,6 +51,34 @@ public sealed partial class DockWindow : Window
         // Activate before embedding into taskbar.
         Activate();
         PlaceInTaskbar(show: true);
+    }
+
+    private void ApplyAmbient()
+    {
+        var ambient = App.Instance.Ambient.Current;
+
+        // Автоскрытие: Ambient пропал, Dock скоро скроется. На это время остаётся прежний вид, а не пустое окно.
+        // Без Ambient и без прежнего вида (старт) показывается заглушка.
+        if (ambient is null
+            && App.Instance.Settings.Current.Dock.AutoHide
+            && DockContent.Content is not null)
+        {
+            return;
+        }
+
+        // Один View на расширение: переключение Music ↔ Docker не пересоздаёт его каждый раз
+        FrameworkElement? view = null;
+
+        if (ambient is not null && !_dockViews.TryGetValue(ambient, out view))
+        {
+            view = ambient.CreateDockView();
+
+            if (view is not null)
+                _dockViews[ambient] = view;
+        }
+
+        SetDockContent(view);
+        IdlePlaceholder.Visibility = view is null ? Visibility.Visible : Visibility.Collapsed;
     }
 
     /// <summary>
@@ -160,21 +188,6 @@ public sealed partial class DockWindow : Window
     }
 
     // --------------------------------------------------
-    // Settings
-    // --------------------------------------------------
-
-    private void OnSettingsChanged()
-    {
-        var ambient = App.Instance.AmbientExtension;
-
-        if (ReferenceEquals(ambient, _ambient))
-            return;
-
-        _ambient = ambient;
-        SetDockContent(ambient?.CreateDockView());
-    }
-
-    // --------------------------------------------------
     // Signals
     // --------------------------------------------------
 
@@ -187,7 +200,7 @@ public sealed partial class DockWindow : Window
             ? Visibility.Visible
             : Visibility.Collapsed;
 
-        DockContent.Visibility = has
+        AmbientHost.Visibility = has
             ? Visibility.Collapsed
             : Visibility.Visible;
 
@@ -276,7 +289,8 @@ public sealed partial class DockWindow : Window
     public void Retire()
     {
         _hub.Changed -= OnSignalsChanged;
-        App.Instance.Settings.Changed -= OnSettingsChanged;
+        App.Instance.Settings.Changed -= ApplyAmbient;
+        App.Instance.Ambient.Changed -= ApplyAmbient;
 
         DockRoot.SizeChanged -= OnDockSizeChanged;
 
@@ -284,5 +298,6 @@ public sealed partial class DockWindow : Window
             current.Loaded -= OnDockContentLoaded;
 
         DockContent.Content = null;
+        _dockViews.Clear();
     }
 }

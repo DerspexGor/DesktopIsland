@@ -31,6 +31,7 @@ public sealed partial class ExtensionsPage : UserControl
     {
         App.Instance.Settings.Changed += Sync;
         App.Instance.Settings.SaveFailed += OnSaveFailed;
+        App.Instance.Ambient.Changed += Sync;
         Sync();
     }
 
@@ -38,6 +39,7 @@ public sealed partial class ExtensionsPage : UserControl
     {
         App.Instance.Settings.Changed -= Sync;
         App.Instance.Settings.SaveFailed -= OnSaveFailed;
+        App.Instance.Ambient.Changed -= Sync;
     }
 
     private void OnSaveFailed(Exception ex)

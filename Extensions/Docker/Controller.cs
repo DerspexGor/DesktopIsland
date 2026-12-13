@@ -22,7 +22,11 @@ public sealed partial class Controller : ObservableBase, IDisposable
     public bool IsCliMissing
     {
         get => _isCliMissing;
-        private set => SetProperty(ref _isCliMissing, value);
+        private set
+        {
+            if (SetProperty(ref _isCliMissing, value))
+                UpdateAmbient();
+        }
     }
 
     public EngineState Engine
@@ -36,7 +40,43 @@ public sealed partial class Controller : ObservableBase, IDisposable
             OnPropertyChanged(nameof(IsRunning));
             OnPropertyChanged(nameof(IsUnavailable));
             OnPropertyChanged(nameof(ShowStop));
+            UpdateAmbient();
         }
+    }
+
+    private bool _hasAmbient;
+
+    /// <summary>
+    /// Есть что показать в Dock: Engine работает, запускается или останавливается, либо Desktop на паузе.
+    /// Unavailable и отсутствие CLI: нет. Unknown («Connecting…», смена context) прежнее значение не меняет.
+    /// </summary>
+    public bool HasAmbient => _hasAmbient;
+
+    public event Action? AmbientChanged;
+
+    private void UpdateAmbient()
+    {
+        bool? next =
+            IsCliMissing ? false
+            : IsDesktopPaused ? true
+            : Engine switch
+            {
+                EngineState.Running or EngineState.Starting or EngineState.Stopping => true,
+                EngineState.Unavailable => false,
+                _ => null
+            };
+
+        if (next is { } value)
+            SetAmbient(value);
+    }
+
+    private void SetAmbient(bool value)
+    {
+        if (_hasAmbient == value)
+            return;
+
+        _hasAmbient = value;
+        AmbientChanged?.Invoke();
     }
 
     private static readonly TimeSpan ListInterval = TimeSpan.FromSeconds(3);
@@ -124,8 +164,11 @@ public sealed partial class Controller : ObservableBase, IDisposable
         get => _isDesktopPaused;
         private set
         {
-            if (SetProperty(ref _isDesktopPaused, value))
-                OnPropertyChanged(nameof(ShowStart));
+            if (!SetProperty(ref _isDesktopPaused, value))
+                return;
+
+            OnPropertyChanged(nameof(ShowStart));
+            UpdateAmbient();
         }
     }
 

@@ -12,7 +12,26 @@ public sealed partial class GeneralPage : UserControl
 
     public GeneralPage() => InitializeComponent();
 
-    private async void OnLoaded(object sender, RoutedEventArgs e) => await RefreshAsync();
+    private async void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        LoadAutoHide();
+        await RefreshAsync();
+    }
+    private void LoadAutoHide()
+    {
+        _updating = true;
+        AutoHideSwitch.IsOn = App.Instance.Settings.Current.Dock.AutoHide;
+        _updating = false;
+    }
+
+    private void OnAutoHideToggled(object sender, RoutedEventArgs e)
+    {
+        if (_updating)
+            return;
+
+        bool on = AutoHideSwitch.IsOn;
+        App.Instance.Settings.Update(a => a.Dock.AutoHide = on);
+    }
 
     private async Task RefreshAsync()
     {

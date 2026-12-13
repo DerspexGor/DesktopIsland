@@ -1,0 +1,154 @@
+﻿using DesktopIsland.Extensions;
+using Microsoft.UI.Dispatching;
+using System.Diagnostics;
+
+namespace DesktopIsland.Services;
+
+/// <summary>
+/// Выбор Ambient для Dock: первое по порядку из Settings включённое расширение, у которого есть что показать.
+/// Потеря HasAmbient сглаживается AmbientGrace расширения: короткие провалы выбор не меняют. UI-поток.
+/// </summary>
+public sealed class AmbientService : IDisposable
+{
+    private sealed class Entry(IExtension extension)
+    {
+        public IExtension Extension { get; } = extension;
+        public bool Active { get; set; }                    // с учётом grace
+        public DispatcherQueueTimer? GraceTimer { get; set; }
+        public Action? Handler { get; set; }
+    }
+
+    private readonly Dictionary<IExtension, Entry> _entries;
+    private readonly Func<IReadOnlyList<IExtension>> _activeExtensions;
+    private readonly SettingsService _settings;
+    private readonly DispatcherQueue _ui = DispatcherQueue.GetForCurrentThread();
+
+    /// <summary>Выбранное Ambient-расширение. null: показывать нечего.</summary>
+    public IExtension? Current { get; private set; }
+
+    public event Action? Changed;
+
+    public AmbientService(
+        IEnumerable<IExtension> extensions,
+        SettingsService settings,
+        Func<IReadOnlyList<IExtension>> activeExtensions)
+    {
+        _settings = settings;
+        _activeExtensions = activeExtensions;
+        _entries = extensions.ToDictionary(e => e, e => new Entry(e));
+
+        foreach (var entry in _entries.Values)
+        {
+            entry.Handler = () => OnAmbientChanged(entry);
+            entry.Extension.AmbientChanged += entry.Handler;
+            ApplyRaw(entry);
+        }
+
+        _settings.Changed += OnSettingsChanged;
+        Recompute();
+    }
+
+    private void OnAmbientChanged(Entry entry)
+    {
+        ApplyRaw(entry);
+        Recompute();
+    }
+
+    /// <summary>Порядок или включённость поменялись: выключенные сбрасываем, остальные сверяем с HasAmbient.</summary>
+    private void OnSettingsChanged()
+    {
+        var active = _activeExtensions();
+
+        foreach (var entry in _entries.Values)
+        {
+            if (active.Contains(entry.Extension))
+            {
+                ApplyRaw(entry);
+            }
+            else
+            {
+                entry.GraceTimer?.Stop();
+                entry.Active = false;
+            }
+        }
+
+        Recompute();
+    }
+
+    /// <summary>Появление Ambient мгновенное. Потеря: Active держится до конца grace.</summary>
+    private void ApplyRaw(Entry entry)
+    {
+        if (entry.Extension.HasAmbient)
+        {
+            entry.GraceTimer?.Stop();
+            entry.Active = true;
+        }
+        else if (entry.Active)
+        {
+            StartGrace(entry);
+        }
+    }
+
+    private void StartGrace(Entry entry)
+    {
+        var grace = entry.Extension.AmbientGrace;
+
+        if (grace <= TimeSpan.Zero)
+        {
+            entry.Active = false;
+            return;
+        }
+
+        if (entry.GraceTimer is { IsRunning: true })
+            return;
+
+        if (entry.GraceTimer is null)
+        {
+            var timer = _ui.CreateTimer();
+            timer.IsRepeating = false;
+            timer.Tick += (_, _) => OnGraceElapsed(entry);
+            entry.GraceTimer = timer;
+        }
+
+        Debug.WriteLine($"[Ambient] {entry.Extension.Id}: lost, grace {grace.TotalSeconds:0} s");
+
+        entry.GraceTimer.Interval = grace;
+        entry.GraceTimer.Start();
+    }
+
+    private void OnGraceElapsed(Entry entry)
+    {
+        entry.GraceTimer?.Stop();
+
+        if (entry.Extension.HasAmbient)
+            return;
+
+        entry.Active = false;
+        Recompute();
+    }
+
+    private void Recompute()
+    {
+        var next = _activeExtensions().FirstOrDefault(e => _entries[e].Active);
+
+        if (ReferenceEquals(next, Current))
+            return;
+
+        Current = next;
+        Debug.WriteLine($"[Ambient] current: {next?.Id ?? "none"}");
+        Changed?.Invoke();
+    }
+
+    public void Dispose()
+    {
+        _settings.Changed -= OnSettingsChanged;
+
+        foreach (var entry in _entries.Values)
+        {
+            entry.GraceTimer?.Stop();
+
+            if (entry.Handler is not null)
+                entry.Extension.AmbientChanged -= entry.Handler;
+        }
+    }
+}

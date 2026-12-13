@@ -8,7 +8,14 @@ public interface IExtension
     string Name { get; }
     string Icon { get; }
 
+    /// <summary>Есть что показать в Dock сейчас. Меняется во время работы: см. AmbientChanged.</summary>
     bool HasAmbient => false;
+
+    /// <summary>HasAmbient изменился. Вызывается на UI-потоке.</summary>
+    event Action? AmbientChanged { add { } remove { } }
+
+    /// <summary>Сколько держать Ambient после потери HasAmbient (защита от мигания).</summary>
+    TimeSpan AmbientGrace => TimeSpan.Zero;
 
     NotificationPriority MaxPriority => NotificationPriority.Normal;
     void Initialize(IExtensionHost host) { }

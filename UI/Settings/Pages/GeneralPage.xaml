@@ -33,6 +33,7 @@
                         Padding="0"
                         Click="OnOpenStartupSettings"
                         Visibility="Collapsed" />
+
                 </StackPanel>
 
                 <ToggleSwitch
@@ -41,6 +42,35 @@
                     OnContent="" OffContent=""
                     IsEnabled="False"
                     Toggled="OnStartupToggled" />
+            </Grid>
+        </Border>
+
+        <Border
+            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+            BorderThickness="1"
+            CornerRadius="{StaticResource ControlCornerRadius}"
+            Padding="16,12">
+
+            <Grid ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Spacing="2" VerticalAlignment="Center">
+                    <TextBlock Text="Hide Dock when idle" />
+                    <TextBlock
+                        Text="Hide the Dock when no extension has anything to show. It comes back on its own."
+                        Style="{StaticResource SecondaryCaptionStyle}"
+                        TextWrapping="Wrap" />
+                </StackPanel>
+
+                <ToggleSwitch
+                    x:Name="AutoHideSwitch"
+                    Grid.Column="1"
+                    OnContent="" OffContent=""
+                    Toggled="OnAutoHideToggled" />
             </Grid>
         </Border>
     </StackPanel>

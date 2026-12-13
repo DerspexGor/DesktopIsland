@@ -5,26 +5,57 @@ namespace DesktopIsland.Services;
 
 public sealed partial class WindowManager
 {
+    private static readonly TimeSpan AutoHideDelay = TimeSpan.FromMilliseconds(1500);
+    private static readonly TimeSpan StartupGrace = TimeSpan.FromSeconds(5);
+
     private DispatcherQueueTimer? _watchdog;
+    private DispatcherQueueTimer? _hideTimer;
     private DockWindow? _dockWindow;
     private ExpandWindow? _expandWindow;
     private SettingsWindow? _settingsWindow;
-    private bool _isDockVisible;
     private bool _isExpandVisible;
 
+    // Состояние Dock хранится раздельно:
+    private bool _manualHidden;                 // пользователь нажал Hide в трее; приоритет над всем
+    private bool _wantDock;                     // итог ручного состояния и автоматики: Dock должен быть на экране
+    private bool _dockShown;                    // окно показано нами (AppWindow у встроенного окна недоступен)
+    private DateTimeOffset _startupGraceUntil;  // до этого момента автоскрытие не срабатывает
 
-    // AppWindow у встроенного в панель окна недоступен, поэтому видимость храним сами
-    public bool IsDockVisible => _isDockVisible;
+    /// <summary>Ручное скрытие включено. Только оно определяет подпись пункта в трее.</summary>
+    public bool IsManuallyHidden => _manualHidden;
 
-    public event Action? DockVisibilityChanged;
+    public event Action? ManualHiddenChanged;
     public event Action? ExpandStateChanged;
     public void NotifyExpandChanged() => ExpandStateChanged?.Invoke();
 
+    private static bool AutoHideEnabled => App.Instance.Settings.Current.Dock.AutoHide;
+
+    /// <summary>Есть что показывать: Ambient, Signal или открытый Expand (он продолжение Dock).</summary>
+    private bool HasContent =>
+        App.Instance.Ambient.Current is not null
+        || App.Instance.Notifications.Current is not null
+        || _isExpandVisible;
+
     public void Initialize()
     {
-        ShowDock();
+        var ui = DispatcherQueue.GetForCurrentThread();
 
-        _watchdog = DispatcherQueue.GetForCurrentThread().CreateTimer();
+        _hideTimer = ui.CreateTimer();
+        _hideTimer.IsRepeating = false;
+        _hideTimer.Tick += (_, _) => OnHideTimer();
+
+        // Старт: Dock виден, пока расширения определяют своё состояние
+        _startupGraceUntil = DateTimeOffset.UtcNow + StartupGrace;
+        _wantDock = true;
+
+        App.Instance.Ambient.Changed += Reconcile;
+        App.Instance.Notifications.Changed += Reconcile;
+        App.Instance.Settings.Changed += Reconcile;
+        ExpandStateChanged += Reconcile;
+
+        Reconcile();
+
+        _watchdog = ui.CreateTimer();
         _watchdog.Interval = TimeSpan.FromMilliseconds(1500);
         _watchdog.Tick += (_, _) => WatchDock();
         _watchdog.Start();
@@ -35,14 +66,87 @@ public sealed partial class WindowManager
     private static bool IsTaskbarVertical() =>
         WindowHelper.GetTaskbarEdge() is TaskbarEdge.Left or TaskbarEdge.Right;
 
-    public void ShowDock()
+    /// <summary>
+    /// Единственное место, где решается, должен ли Dock быть на экране.
+    /// Приоритет: ручное скрытие, затем AutoHide выключен, затем есть контент.
+    /// Иначе: виден, ждём AutoHideDelay и скрываем. Уже скрытый автоматически Dock остаётся скрытым.
+    /// </summary>
+    private void Reconcile()
     {
-        // Пользователь хочет Dock, но на боковой панели он не помещается: ждём, пока WatchDock вернёт его
-        if (IsTaskbarVertical())
+        if (_manualHidden)
         {
-            _isDockVisible = true;
-            DockVisibilityChanged?.Invoke();
+            StopHideTimer();
+            _wantDock = false;
+        }
+        else if (!AutoHideEnabled || HasContent)
+        {
+            StopHideTimer();
+            _wantDock = true;
+        }
+        else if (_wantDock)
+        {
+            StartHideTimer();
+        }
+
+        ApplyDock();
+    }
+
+    private void StartHideTimer()
+    {
+        if (_hideTimer is null || _hideTimer.IsRunning)
             return;
+
+        var delay = AutoHideDelay;
+        var untilStartupEnds = _startupGraceUntil - DateTimeOffset.UtcNow;
+
+        if (untilStartupEnds > delay)
+            delay = untilStartupEnds;
+
+        _hideTimer.Interval = delay;
+        _hideTimer.Start();
+    }
+
+    private void StopHideTimer() => _hideTimer?.Stop();
+
+    private void OnHideTimer()
+    {
+        _hideTimer?.Stop();
+
+        // Контент появился или условия поменялись: Reconcile на эти события уже отработал
+        if (_manualHidden || !AutoHideEnabled || HasContent)
+            return;
+
+        _wantDock = false;
+        ApplyDock();
+    }
+
+    /// <summary>Приводит окно в соответствие с _wantDock. На боковой панели Dock не помещается и скрыт.</summary>
+    private void ApplyDock()
+    {
+        bool show = _wantDock && !IsTaskbarVertical();
+
+        if (show)
+        {
+            if (!_dockShown)
+                ShowDockWindow();
+        }
+        else if (_dockShown)
+        {
+            HideDockWindow();
+        }
+    }
+
+    private void ShowDockWindow()
+    {
+        // Explorer перезапущен: окно уничтожено вместе со старой панелью
+        if (_dockWindow is not null && !WindowHelper.IsAlive(_dockWindow.Handle))
+        {
+            if (WindowHelper.FindTaskbar() == IntPtr.Zero)
+                return;     // Explorer ещё поднимается: WatchDock повторит
+
+            var dead = _dockWindow;
+            _dockWindow = null;
+            dead.Retire();
         }
 
         if (_dockWindow is null)
@@ -53,76 +157,69 @@ public sealed partial class WindowManager
 
             window.Closed += (_, _) =>
             {
-                if (ReferenceEquals(_dockWindow, window))
-                    _dockWindow = null;
+                if (!ReferenceEquals(_dockWindow, window))
+                    return;
 
-                _isDockVisible = false;
-                DockVisibilityChanged?.Invoke();
+                _dockWindow = null;
+                _dockShown = false;
+                _wantDock = false;
             };
         }
         else
         {
-            WindowHelper.SetVisible(_dockWindow, true);
+            _dockWindow.PlaceInTaskbar(show: true);
         }
 
-        _isDockVisible = true;
-        DockVisibilityChanged?.Invoke();
+        _dockShown = true;
     }
 
-    // Держим Dock на месте: наверху z-порядка и с правильным родителем.
-    // Если Explorer перезапущен, панель задач пересоздана и дочернее окно уничтожено вместе со старой.
-    private void WatchDock()
-    {
-        if (!_isDockVisible)
-            return;
-
-        if (IsTaskbarVertical())
-        {
-            if (_dockWindow is not null)
-                WindowHelper.SetVisible(_dockWindow, false);
-            return;
-        }
-
-        if (_dockWindow is null)
-            ShowDock();                                 // вернулись на горизонтальную панель
-        else if (WindowHelper.IsAlive(_dockWindow.Handle))
-            _dockWindow.PlaceInTaskbar(show: true);     // show заодно возвращает скрытый на боковой панели Dock
-        else
-            RecoverDock(_dockWindow);
-    }
-
-    private void RecoverDock(DockWindow dead)
-    {
-        if (WindowHelper.FindTaskbar() == IntPtr.Zero)
-            return; // Explorer ещё поднимается
-
-        _dockWindow = null;
-        dead.Retire();
-
-        ShowDock();
-    }
-
-    public void HideDock()
+    private void HideDockWindow()
     {
         if (_dockWindow is not null)
             WindowHelper.SetVisible(_dockWindow, false);
 
-        _isDockVisible = false;
-        DockVisibilityChanged?.Invoke();
+        _dockShown = false;
     }
 
+    // Держим Dock на месте: наверху z-порядка и с правильным родителем.
+    // Скрытый Dock (вручную или автоматически) не трогаем: PlaceInTaskbar(show: true) вернул бы его на экран.
+    private void WatchDock()
+    {
+        if (!_wantDock)
+            return;
+
+        if (IsTaskbarVertical())
+        {
+            ApplyDock();    // скроет, если был показан
+            return;
+        }
+
+        if (!_dockShown || _dockWindow is null || !WindowHelper.IsAlive(_dockWindow.Handle))
+        {
+            _dockShown = false;
+            ApplyDock();    // вернулись на горизонтальную панель, окна нет или оно мертво (Explorer)
+            return;
+        }
+
+        _dockWindow.PlaceInTaskbar(show: true);
+    }
+
+    /// <summary>Hide / Show в трее. Show снимает ручное скрытие и возвращает автоматику.</summary>
     public void ToggleDock()
     {
-        if (_isDockVisible)
-            HideDock();
-        else
-            ShowDock();
+        _manualHidden = !_manualHidden;
+        Reconcile();
+        ManualHiddenChanged?.Invoke();
     }
 
     // ───────────── Expand ─────────────
 
     public void ShowExpand(string? extensionId = null)
     {
+        // Expand продолжение Dock: скрытый Dock значит, что показывать нечего
+        if (!_dockShown)
+            return;
+
         var window = GetOrCreateExpandWindow();
 
         if (extensionId is not null)

@@ -17,15 +17,22 @@ public sealed partial class ExtensionHost : IExtensionHost, INotificationSink, I
     private readonly DispatcherQueue _ui = DispatcherQueue.GetForCurrentThread();   // хост создаётся на UI-потоке
     private bool _wasShowing;
     private readonly SettingsService _settings;
+    private readonly AmbientService _ambient;   
     private bool _enabled;
     private bool _signals;
 
-    public ExtensionHost(IExtension extension, NotificationHub hub, WindowManager windows, SettingsService settings)
+    public ExtensionHost(
+        IExtension extension,
+        NotificationHub hub,
+        WindowManager windows,
+        SettingsService settings,
+        AmbientService ambient)
     {
         _extension = extension;
         _hub = hub;
         _windows = windows;
         _settings = settings;
+        _ambient = ambient;
 
         var s = settings.For(extension.Id);
         _enabled = s.Enabled;
@@ -42,6 +49,7 @@ public sealed partial class ExtensionHost : IExtensionHost, INotificationSink, I
 
     private bool SignalsAllowed => _enabled && _signals;
     public bool IsExpandShowing => _enabled && _windows.IsExpandShowing(_extension.Id);
+    public bool IsAmbientActive => _enabled && ReferenceEquals(_ambient.Current, _extension);
 
     public event Action<bool>? ExpandShowingChanged;
 

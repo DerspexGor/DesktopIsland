@@ -10,7 +10,16 @@ public sealed partial class Extension : IExtension, IDisposable
     public string Id => "docker";
     public string Name => "Docker";
     public string Icon => "\uE7B8";
-    public bool HasAmbient => true;
+
+    public bool HasAmbient => _controller.HasAmbient;
+    public TimeSpan AmbientGrace => TimeSpan.FromSeconds(20);
+
+    public event Action? AmbientChanged
+    {
+        add => _controller.AmbientChanged += value;
+        remove => _controller.AmbientChanged -= value;
+    }
+
     public NotificationPriority MaxPriority => NotificationPriority.High;
 
     public FrameworkElement CreateDockView() => new DockView(_controller);

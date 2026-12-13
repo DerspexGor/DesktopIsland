@@ -11,7 +11,7 @@ public sealed class AppSettings
 
 public sealed class DockSettings
 {
-    public bool AutoHide { get; set; } = true;
+    public bool AutoHide { get; set; } = false;
 }
 
 public sealed class ExtensionSettings

@@ -27,7 +27,7 @@
                 FontWeight="SemiBold" />
 
 			<TextBlock
-                Text="Drag to change priority. The first enabled extension with a Dock view is shown in the Dock."
+                Text="Drag to change priority. The first enabled extension that has something to show appears in the Dock."
                 Style="{StaticResource SecondaryCaptionStyle}"
                 TextWrapping="Wrap" />
 		</StackPanel>

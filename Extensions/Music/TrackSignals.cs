@@ -4,10 +4,11 @@ namespace DesktopIsland.Extensions.Music;
 
 /// <summary>
 /// Сигнал о смене трека: дедуп по Title + Artist, без сигнала до первой загрузки.
+/// Пока Music выбранное Ambient, сигнала нет: трек уже виден в Dock.
 /// После нового трека Announce шлёт сигнал ещё CoverWindow: обложка может прийти позже
 /// заглушки (браузеры), повторный Post с тем же Key её заменяет.
 /// </summary>
-internal sealed class TrackSignals(INotificationSink sink)
+internal sealed class TrackSignals(IExtensionHost host)
 {
     private const string Key = "track";
     private static readonly TimeSpan CoverWindow = TimeSpan.FromSeconds(3);
@@ -38,7 +39,11 @@ internal sealed class TrackSignals(INotificationSink sink)
         if (DateTimeOffset.UtcNow > _announceUntil)
             return;
 
-        sink.Post(new DockNotification(
+        // Music сейчас в Dock: пользователь видит смену трека там. Сигнал был бы дублем.
+        if (host.IsAmbientActive)
+            return;
+
+        host.Notifications.Post(new DockNotification(
             Key: Key,
             Title: title,
             Subtitle: artist.Length > 0 ? artist : null,
