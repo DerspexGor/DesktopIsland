@@ -12,4 +12,6 @@ public sealed partial class Extension : IExtension
     {
         return new ExpandView();
     }
+
+    public void Initialize(IExtensionHost host) => throw new InvalidOperationException("test");
 }

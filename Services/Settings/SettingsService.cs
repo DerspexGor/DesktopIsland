@@ -1,5 +1,4 @@
-﻿using System.Diagnostics;
-using System.Text.Json;
+﻿using System.Text.Json;
 
 namespace DesktopIsland.Services;
 
@@ -50,10 +49,9 @@ public sealed class SettingsService
                 return new AppSettings();
 
             var settings = JsonSerializer.Deserialize(
-                File.ReadAllText(FilePath), SettingsJsonContext.Default.AppSettings);
-
-            if (settings is null)
-                throw new JsonException("settings.json is empty");
+                File.ReadAllText(FilePath),
+                SettingsJsonContext.Default.AppSettings
+            ) ?? throw new JsonException("settings.json is empty");
 
             settings.Dock ??= new DockSettings();
             settings.Extensions ??= [];
@@ -61,7 +59,7 @@ public sealed class SettingsService
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"Settings load failed: {ex.Message}");
+            Log.Error("Settings load failed; broken file moved to .bak", ex);
 
             // Битый файл не затираем молча: откладываем в .bak и стартуем с умолчаний
             try { File.Move(FilePath, FilePath + ".bak", overwrite: true); } catch { }
@@ -83,7 +81,7 @@ public sealed class SettingsService
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"Settings save failed: {ex.Message}");
+            Log.Error("Settings save failed", ex, throttleKey: "settings-save");
             SaveFailed?.Invoke(ex);
         }
     }

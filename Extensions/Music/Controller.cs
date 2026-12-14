@@ -18,7 +18,6 @@ public sealed partial class Controller : ObservableBase, IDisposable
     private int _mediaVersion;
     private bool _expandActive;        // Expand на экране: только тогда нужна позиция
 
-
     private GlobalSystemMediaTransportControlsSessionManager? _manager;
     private GlobalSystemMediaTransportControlsSession? _session;
 
@@ -168,7 +167,7 @@ public sealed partial class Controller : ObservableBase, IDisposable
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"Music init failed: {ex}");
+            Log.Error("Music init failed", ex);
             IsAvailable = false;
             Title = "Music unavailable";
         }
@@ -355,7 +354,7 @@ public sealed partial class Controller : ObservableBase, IDisposable
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"Music properties failed: {ex.Message}");
+            Log.Warn("Music properties failed", ex, throttleKey: "music-props");
             if (Stale()) return;
             Cover = null;
             Done();
@@ -443,7 +442,7 @@ public sealed partial class Controller : ObservableBase, IDisposable
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"Music command failed: {ex.Message}");
+            Log.Warn("Music command failed", ex, throttleKey: "music-command");
         }
     }
 

@@ -86,7 +86,7 @@ public sealed partial class GeneralPage : UserControl
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"Startup toggle failed: {ex.Message}");
+            Log.Error("Startup toggle failed", ex);
         }
 
         await RefreshAsync();   // показываем реальное состояние, а не то, что хотели

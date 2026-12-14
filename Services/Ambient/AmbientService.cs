@@ -78,7 +78,7 @@ public sealed class AmbientService : IDisposable
     /// <summary>Появление Ambient мгновенное. Потеря: Active держится до конца grace.</summary>
     private void ApplyRaw(Entry entry)
     {
-        if (entry.Extension.HasAmbient)
+        if (ReadHasAmbient(entry.Extension))
         {
             entry.GraceTimer?.Stop();
             entry.Active = true;
@@ -91,7 +91,7 @@ public sealed class AmbientService : IDisposable
 
     private void StartGrace(Entry entry)
     {
-        var grace = entry.Extension.AmbientGrace;
+        var grace = ReadGrace(entry.Extension);
 
         if (grace <= TimeSpan.Zero)
         {
@@ -116,11 +116,31 @@ public sealed class AmbientService : IDisposable
         entry.GraceTimer.Start();
     }
 
+    private bool ReadHasAmbient(IExtension extension)
+    {
+        try { return extension.HasAmbient; }
+        catch (Exception ex)
+        {
+            App.Instance.MarkFailed(extension, "HasAmbient", ex);
+            return false;
+        }
+    }
+
+    private TimeSpan ReadGrace(IExtension extension)
+    {
+        try { return extension.AmbientGrace; }
+        catch (Exception ex)
+        {
+            App.Instance.MarkFailed(extension, "AmbientGrace", ex);
+            return TimeSpan.Zero;
+        }
+    }
+
     private void OnGraceElapsed(Entry entry)
     {
         entry.GraceTimer?.Stop();
 
-        if (entry.Extension.HasAmbient)
+        if (ReadHasAmbient(entry.Extension))
             return;
 
         entry.Active = false;
@@ -135,9 +155,12 @@ public sealed class AmbientService : IDisposable
             return;
 
         Current = next;
-        Debug.WriteLine($"[Ambient] current: {next?.Id ?? "none"}");
+        Log.Info($"Ambient: {next?.Id ?? "none"}");
         Changed?.Invoke();
     }
+
+    /// <summary>Состав доступных расширений изменился снаружи (например, одно признано упавшим).</summary>
+    public void Refresh() => Recompute();
 
     public void Dispose()
     {

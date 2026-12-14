@@ -112,16 +112,17 @@
 								</Grid.ColumnDefinitions>
 
 								<!-- Enabled -->
-								<ToggleSwitch
+                                <ToggleSwitch
                                     Grid.Column="0"
                                     MinWidth="0"
                                     OnContent=""
                                     OffContent=""
                                     VerticalAlignment="Center"
                                     IsOn="{x:Bind Enabled, Mode=OneWay}"
+                                    IsEnabled="{x:Bind CanEdit, Mode=OneWay}"
                                     Toggled="OnEnabledToggled" />
 
-								<!-- Extension icon -->
+                                <!-- Extension icon -->
 								<FontIcon
                                     Grid.Column="1"
                                     Glyph="{x:Bind Icon}"
@@ -130,41 +131,54 @@
                                     Opacity="{x:Bind NameOpacity, Mode=OneWay}" />
 
 								<!-- Name and Dock badge -->
-								<StackPanel
+                                <StackPanel
                                     Grid.Column="2"
                                     Orientation="Horizontal"
                                     Spacing="8"
                                     VerticalAlignment="Center"
                                     Opacity="{x:Bind NameOpacity, Mode=OneWay}">
 
-									<StackPanel Spacing="2">
-										<TextBlock
+                                    <StackPanel Spacing="2">
+                                        <TextBlock
                                             Text="{x:Bind Name}"
                                             FontSize="16"
                                             FontWeight="SemiBold" />
 
-										<TextBlock
+                                        <TextBlock
                                             Text="{x:Bind Extension.Id}"
                                             FontSize="12"
                                             Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-									</StackPanel>
+                                    </StackPanel>
 
-									<Border
+                                    <Border
                                         Visibility="{x:Bind IsAmbient, Mode=OneWay}"
                                         CornerRadius="8"
                                         Padding="6,1"
                                         VerticalAlignment="Center"
                                         Background="{ThemeResource AccentFillColorDefaultBrush}">
 
-										<TextBlock
+                                        <TextBlock
                                             Text="Dock"
                                             FontSize="10"
                                             Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}" />
-									</Border>
+                                    </Border>
 
-								</StackPanel>
+                                    <Border
+                                        Visibility="{x:Bind IsFailed, Mode=OneWay}"
+                                        CornerRadius="8"
+                                        Padding="6,1"
+                                        VerticalAlignment="Center"
+                                        Background="{ThemeResource SystemFillColorCriticalBrush}"
+                                        ToolTipService.ToolTip="Failed to start. Details are in the log.">
 
-								<!-- Expand indicator -->
+                                        <TextBlock
+                                            Text="Failed"
+                                            FontSize="10"
+                                            Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}" />
+                                    </Border>
+                                </StackPanel>
+
+                                <!-- Expand indicator -->
 								<FontIcon
                                     Grid.Column="3"
                                     Glyph="{x:Bind ExpandGlyph, Mode=OneWay}"

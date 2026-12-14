@@ -6,40 +6,34 @@ namespace DesktopIsland.UI;
 public sealed partial class ExtensionRow(IExtension extension) : ObservableBase
 {
     private bool _enabled;
-    private bool _signals;
-    private bool _isAmbient;
-    private bool _isExpanded;
-
-    public IExtension Extension { get; } = extension;
-
-    public string Name => Extension.Name;
-
-    public string Icon => Extension.Icon;
-
     public bool Enabled
     {
         get => _enabled;
         private set
         {
             if (SetProperty(ref _enabled, value))
+            {
                 OnPropertyChanged(nameof(NameOpacity));
+                OnPropertyChanged(nameof(CanEdit));
+            }
         }
     }
 
-    public double NameOpacity => Enabled ? 1 : 0.5;
-
+    private bool _signals;
     public bool Signals
     {
         get => _signals;
         private set => SetProperty(ref _signals, value);
     }
 
+    private bool _isAmbient;
     public bool IsAmbient
     {
         get => _isAmbient;
         private set => SetProperty(ref _isAmbient, value);
     }
 
+    private bool _isExpanded;
     public bool IsExpanded
     {
         get => _isExpanded;
@@ -53,19 +47,42 @@ public sealed partial class ExtensionRow(IExtension extension) : ObservableBase
         }
     }
 
+    private bool _isFailed;
+    public bool IsFailed
+    {
+        get => _isFailed;
+        private set
+        {
+            if (!SetProperty(ref _isFailed, value))
+                return;
+
+            OnPropertyChanged(nameof(NameOpacity));
+            OnPropertyChanged(nameof(CanEdit));
+        }
+    }
+
+    /// <summary>Упавшее расширение включить нельзя: оно исключено до перезапуска.</summary>
+    public bool CanEdit => !IsFailed || Enabled;
+
+    public IExtension Extension { get; } = extension;
+
+    public string Name => Extension.Name;
+
+    public string Icon => Extension.Icon;
+
+    public double NameOpacity => Enabled && !IsFailed ? 1 : 0.5;
+
     public Visibility ContentVisibility =>
         IsExpanded ? Visibility.Visible : Visibility.Collapsed;
 
     public string ExpandGlyph =>
         IsExpanded ? "\uE70E" : "\uE70D";
 
-    public void Apply(
-        bool enabled,
-        bool signals,
-        bool isAmbient)
+    public void Apply(bool enabled, bool signals, bool isAmbient, bool failed)
     {
         Enabled = enabled;
         Signals = signals;
         IsAmbient = isAmbient;
+        IsFailed = failed;
     }
 }

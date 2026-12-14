@@ -243,7 +243,7 @@ internal static class DockerCli
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"docker desktop version: {ex.Message}");
+            Log.Warn("docker desktop version failed", ex, throttleKey: "docker-desktop-version");
             ok = false;
         }
 
@@ -272,7 +272,7 @@ internal static class DockerCli
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"docker desktop status: {ex.Message}");
+            Log.Warn("docker desktop status failed", ex, throttleKey: "docker-desktop-status");
             return null;
         }
     }

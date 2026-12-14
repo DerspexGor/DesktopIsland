@@ -1,5 +1,4 @@
 ﻿using System.Collections.ObjectModel;
-using System.Diagnostics;
 using System.Net;
 
 namespace DesktopIsland.Extensions.Docker;
@@ -35,6 +34,7 @@ public sealed partial class Controller : ObservableBase, IDisposable
         private set
         {
             if (!SetProperty(ref _engineState, value)) return;
+            Log.Info($"Docker engine state: {value}");
             OnPropertyChanged(nameof(IsEngineBusy));
             OnPropertyChanged(nameof(ShowStart));
             OnPropertyChanged(nameof(IsRunning));
@@ -102,6 +102,7 @@ public sealed partial class Controller : ObservableBase, IDisposable
     private string _unavailableReason = "";
     private string _contextName = "";
     private bool _statsActive;
+    private string? _lastFailure;
 
     private readonly ContainerGroups _groups = new();
     public ObservableCollection<ProjectItem> Projects => _groups.Projects;
@@ -125,7 +126,12 @@ public sealed partial class Controller : ObservableBase, IDisposable
         private set
         {
             if (SetProperty(ref _contextName, value))
+            {
+                if (value.Length > 0)
+                    Log.Info($"Docker context: {value}");
+
                 OnPropertyChanged(nameof(ContextTooltip));
+            }
         }
     }
 
@@ -166,6 +172,8 @@ public sealed partial class Controller : ObservableBase, IDisposable
         {
             if (!SetProperty(ref _isDesktopPaused, value))
                 return;
+
+            Log.Info(value ? "Docker Desktop paused" : "Docker Desktop no longer paused");
 
             OnPropertyChanged(nameof(ShowStart));
             UpdateAmbient();
@@ -377,7 +385,19 @@ public sealed partial class Controller : ObservableBase, IDisposable
 
             do
             {
-                await tick(ct);
+                try
+                {
+                    await tick(ct);
+                }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                {
+                    throw;
+                }
+                catch (Exception ex)
+                {
+                    // Опрос не должен умирать молча: пишем не чаще раза в минуту и пробуем на следующем тике
+                    Log.Error("Docker poll tick failed", ex, throttleKey: $"docker-poll:{tick.Method.Name}");
+                }
             }
             while (await timer.WaitForNextTickAsync(ct));
         }
@@ -440,7 +460,7 @@ public sealed partial class Controller : ObservableBase, IDisposable
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"Docker context: {ex.Message}");
+            Log.Warn("Docker context read failed", ex, throttleKey: "docker-context");
 
             // Активный context не прочитался: не подставляем никакой другой Engine
             CanManageDesktop = false;
@@ -474,9 +494,15 @@ public sealed partial class Controller : ObservableBase, IDisposable
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"Docker: {ex.Message}");
                 failure = ex;
                 detail = InnermostMessage(ex);
+
+                // Недоступный Engine (пауза, остановлен) ожидаем: пишем смену причины, а не каждый тик
+                if (detail != _lastFailure)
+                {
+                    _lastFailure = detail;
+                    Log.Warn($"Docker engine connection failed: {detail}", ex is HttpRequestException or IOException ? null : ex);
+                }
             }
         }
 
@@ -508,6 +534,7 @@ public sealed partial class Controller : ObservableBase, IDisposable
 
         IsDesktopPaused = false;
         UnavailableReason = "";
+        _lastFailure = null;
 
         if (!IsEngineBusy)
             Engine = EngineState.Running;
@@ -538,7 +565,7 @@ public sealed partial class Controller : ObservableBase, IDisposable
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"Docker engine: {ex.Message}");
+            Log.Error("Docker Desktop start/stop failed", ex);
             StatusText = start ? "Couldn't start Docker" : "Couldn't stop Docker";
         }
         finally
@@ -564,7 +591,7 @@ public sealed partial class Controller : ObservableBase, IDisposable
         catch (Exception ex)
         {
             // Включая отмену при смене context: клиент заменён, элемент скоро исчезнет из списка
-            Debug.WriteLine($"Docker stats ({item.Name}): {ex.Message}");
+            Log.Warn("Docker stats failed", ex, throttleKey: "docker-stats");
             item.ClearStats();
         }
     }
@@ -645,7 +672,7 @@ public sealed partial class Controller : ObservableBase, IDisposable
         catch (Exception ex)
         {
             // Включая отмену при смене context: действие шло на прежний Engine
-            Debug.WriteLine($"Docker action ({name}): {ex.Message}");
+            Log.Error("Docker action failed", ex);
         }
         finally
         {

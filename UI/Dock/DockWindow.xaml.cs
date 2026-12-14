@@ -71,7 +71,7 @@ public sealed partial class DockWindow : Window
 
         if (ambient is not null && !_dockViews.TryGetValue(ambient, out view))
         {
-            view = ambient.CreateDockView();
+            view = TryCreateDockView(ambient);
 
             if (view is not null)
                 _dockViews[ambient] = view;
@@ -79,6 +79,21 @@ public sealed partial class DockWindow : Window
 
         SetDockContent(view);
         IdlePlaceholder.Visibility = view is null ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private FrameworkElement? TryCreateDockView(IExtension extension)
+    {
+        try
+        {
+            return extension.CreateDockView();
+        }
+        catch (Exception ex)
+        {
+            // Мы внутри обработчика Ambient.Changed: пересчёт выбора только после выхода из него,
+            // иначе вложенный ApplyAmbient перезапишется внешним
+            DispatcherQueue.TryEnqueue(() => App.Instance.MarkFailed(extension, "CreateDockView", ex));
+            return null;
+        }
     }
 
     /// <summary>

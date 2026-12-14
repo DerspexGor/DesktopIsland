@@ -74,11 +74,11 @@ public sealed partial class ExpandWindow : Window
     {
         if (ExtensionNavigation.SelectedItem is IExtension extension)
         {
-            // Один View на расширение, создаётся лениво
+            // Один View на расширение, создаётся лениво. Заглушку не кэшируем: следующий выбор попробует снова
             if (!_views.TryGetValue(extension, out var view))
             {
-                view = extension.CreateExpandView();
-                _views[extension] = view;
+                if (TryCreateView(extension, out view))
+                    _views[extension] = view;
             }
 
             ExtensionContent.Content = view;
@@ -90,6 +90,44 @@ public sealed partial class ExpandWindow : Window
 
         App.Instance.WindowManager.NotifyExpandChanged();
     }
+
+    private static bool TryCreateView(IExtension extension, out UIElement view)
+    {
+        try
+        {
+            view = extension.CreateExpandView();
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Log.Error($"Extension '{extension.Id}' failed in CreateExpandView", ex, throttleKey: $"expand-view:{extension.Id}");
+            view = CreateFailedPlaceholder(extension);
+            return false;
+        }
+    }
+
+    private static UIElement CreateFailedPlaceholder(IExtension extension) => new StackPanel
+    {
+        Spacing = 12,
+        VerticalAlignment = VerticalAlignment.Center,
+        HorizontalAlignment = HorizontalAlignment.Center,
+        Children =
+    {
+        new FontIcon { Glyph = "\uE7BA", FontSize = 48, Opacity = 0.6 },
+        new TextBlock
+        {
+            Text = $"{extension.Name} failed to load",
+            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+            TextAlignment = TextAlignment.Center
+        },
+        new TextBlock
+        {
+            Text = "Details were written to the log.",
+            Style = (Style)Application.Current.Resources["SecondaryCaptionStyle"],
+            TextAlignment = TextAlignment.Center
+        }
+    }
+    };
 
     private async void OnWindowActivated(object sender, WindowActivatedEventArgs args)
     {

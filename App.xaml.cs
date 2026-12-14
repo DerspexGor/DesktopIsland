@@ -16,6 +16,8 @@ public partial class App : Application
     public List<IExtension> Extensions { get; } = ExtensionRegistry.GetAll();
     public SettingsService Settings { get; private set; } = null!;
     public AmbientService Ambient { get; private set; } = null!;
+    private readonly HashSet<IExtension> _failed = [];
+    public bool IsFailed(IExtension extension) => _failed.Contains(extension);
 
     public IExtension? AmbientExtension => Ambient.Current;     // заменяет прежнее свойство
 
@@ -24,7 +26,7 @@ public partial class App : Application
         (IExtension[])
         [
             .. Extensions
-            .Where(e => Settings.For(e.Id).Enabled)
+            .Where(e => !_failed.Contains(e) && Settings.For(e.Id).Enabled)
             .OrderBy(e => Settings.Current.Extensions.FindIndex(s => s.Id == e.Id))
         ];
 
@@ -32,10 +34,54 @@ public partial class App : Application
     {
         Instance = this;
         InitializeComponent();
+        RegisterCrashLogging();
+    }
+
+    private void RegisterCrashLogging()
+    {
+        // Только лог, e.Handled не трогаем: сбои не скрываем
+        UnhandledException += (_, e) => Log.Error($"Unhandled UI exception: {e.Message}", e.Exception);
+
+        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+        {
+            var ex = e.ExceptionObject as Exception;
+            Log.Error(
+                $"Fatal unhandled exception (terminating: {e.IsTerminating})" + (ex is null ? $": {e.ExceptionObject}" : ""),
+                ex);
+        };
+
+        TaskScheduler.UnobservedTaskException += (_, e) =>
+        {
+            Log.Error("Unobserved task exception", e.Exception);
+            e.SetObserved();
+        };
+    }
+
+    /// <summary>Расширение сломалось: пишем в лог и исключаем из Dock / Expand до перезапуска.</summary>
+    public void MarkFailed(IExtension extension, string where, Exception ex)
+    {
+        Log.Error($"Extension '{extension.Id}' failed in {where}; excluded until restart", ex);
+
+        if (_failed.Add(extension))
+            Ambient?.Refresh();
+    }
+
+    private static string GetVersion()
+    {
+        try
+        {
+            var v = Windows.ApplicationModel.Package.Current.Id.Version;
+            return $"{v.Major}.{v.Minor}.{v.Build}.{v.Revision}";
+        }
+        catch
+        {
+            return typeof(App).Assembly.GetName().Version?.ToString() ?? "?";
+        }
     }
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
+        Log.SessionStart(GetVersion(), Startup.IsSupported);   // IsSupported = есть package identity
         _ui = DispatcherQueue.GetForCurrentThread();
         Settings = new SettingsService(Extensions.Select(e => e.Id));   // до хаба и расширений
         Ambient = new AmbientService(Extensions, Settings, () => ActiveExtensions);   // до расширений: ловит их события
@@ -43,7 +89,16 @@ public partial class App : Application
         WindowManager = new WindowManager();
 
         foreach (var extension in Extensions)
-            extension.Initialize(new ExtensionHost(extension, Notifications, WindowManager, Settings, Ambient));
+        {
+            try
+            {
+                extension.Initialize(new ExtensionHost(extension, Notifications, WindowManager, Settings, Ambient));
+            }
+            catch (Exception ex)
+            {
+                MarkFailed(extension, "Initialize", ex);
+            }
+        }
 
         WindowManager.Initialize();
         TrayIcon = new TrayIconService();
@@ -54,11 +109,19 @@ public partial class App : Application
 
     private void ShutdownCore()
     {
-        foreach (var extension in Extensions)
-            (extension as IDisposable)?.Dispose();
+        Log.Info("DesktopIsland exiting");
 
-        Ambient?.Dispose();
-        TrayIcon?.Dispose();
+        foreach (var extension in Extensions)
+            Guard($"Extension '{extension.Id}' Dispose", () => (extension as IDisposable)?.Dispose());
+
+        Guard("Ambient Dispose", () => Ambient?.Dispose());
+        Guard("TrayIcon Dispose", () => TrayIcon?.Dispose());
         Exit();
+    }
+
+    private static void Guard(string what, Action action)
+    {
+        try { action(); }
+        catch (Exception ex) { Log.Error($"{what} failed", ex); }
     }
 }

@@ -141,6 +141,8 @@ public sealed partial class WindowManager
         // Explorer перезапущен: окно уничтожено вместе со старой панелью
         if (_dockWindow is not null && !WindowHelper.IsAlive(_dockWindow.Handle))
         {
+            Log.Warn("Dock window lost (Explorer restart?), recreating", throttleKey: "dock-lost");
+
             if (WindowHelper.FindTaskbar() == IntPtr.Zero)
                 return;     // Explorer ещё поднимается: WatchDock повторит
 

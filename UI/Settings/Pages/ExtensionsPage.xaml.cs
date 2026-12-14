@@ -79,7 +79,8 @@ public sealed partial class ExtensionsPage : UserControl
             row.Apply(
                 extensionSettings.Enabled,
                 extensionSettings.Signals,
-                ReferenceEquals(row.Extension, ambient));
+                ReferenceEquals(row.Extension, ambient),
+                App.Instance.IsFailed(row.Extension));
         }
     }
 

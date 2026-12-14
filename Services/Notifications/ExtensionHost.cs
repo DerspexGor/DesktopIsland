@@ -95,6 +95,12 @@ public sealed partial class ExtensionHost : IExtensionHost, INotificationSink, I
         });
     }
 
+    private void RaiseSafe(Action raise, string where)
+    {
+        try { raise(); }
+        catch (Exception ex) { App.Instance.MarkFailed(_extension, where, ex); }
+    }
+
     private void OnExpandStateChanged()
     {
         bool showing = IsExpandShowing;
@@ -108,7 +114,7 @@ public sealed partial class ExtensionHost : IExtensionHost, INotificationSink, I
         if (showing)
             _hub.WithdrawPrefix(KeyPrefix, persistentOnly: true);
 
-        ExpandShowingChanged?.Invoke(showing);
+        RaiseSafe(() => ExpandShowingChanged?.Invoke(showing), "ExpandShowingChanged");
     }
 
     private void RunOnUi(Action action)
@@ -138,6 +144,6 @@ public sealed partial class ExtensionHost : IExtensionHost, INotificationSink, I
             _hub.WithdrawPrefix(KeyPrefix);
 
         if (enabledChanged)
-            EnabledChanged?.Invoke(_enabled);
+            RaiseSafe(() => EnabledChanged?.Invoke(_enabled), "EnabledChanged");
     }
 }
