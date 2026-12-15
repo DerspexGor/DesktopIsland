@@ -5,7 +5,6 @@ namespace DesktopIsland.Extensions.Docker;
 public sealed partial class Extension : IExtension, IDisposable
 {
     private readonly Controller _controller = new();
-    public void Initialize(IExtensionHost host) => _controller.Attach(host);
 
     public string Id => "docker";
     public string Name => "Docker";
@@ -21,6 +20,8 @@ public sealed partial class Extension : IExtension, IDisposable
     }
 
     public NotificationPriority MaxPriority => NotificationPriority.High;
+
+    public void Initialize(IExtensionHost host) => _controller.Attach(host);
 
     public FrameworkElement CreateDockView() => new DockView(_controller);
     public FrameworkElement CreateExpandView() => new ExpandView(_controller);

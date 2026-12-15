@@ -17,7 +17,7 @@ public sealed partial class ExtensionHost : IExtensionHost, INotificationSink, I
     private readonly DispatcherQueue _ui = DispatcherQueue.GetForCurrentThread();   // хост создаётся на UI-потоке
     private bool _wasShowing;
     private readonly SettingsService _settings;
-    private readonly AmbientService _ambient;   
+    private readonly AmbientService _ambient;
     private bool _enabled;
     private bool _signals;
 
@@ -117,18 +117,6 @@ public sealed partial class ExtensionHost : IExtensionHost, INotificationSink, I
         RaiseSafe(() => ExpandShowingChanged?.Invoke(showing), "ExpandShowingChanged");
     }
 
-    private void RunOnUi(Action action)
-    {
-        if (_ui.HasThreadAccess)
-            action();
-        else
-            _ui.TryEnqueue(() => action());
-    }
-
-    private string KeyPrefix => $"{_extension.Id}:";
-
-    private string Prefix(string key) => KeyPrefix + key;
-
     private void OnSettingsChanged()
     {
         var s = _settings.For(_extension.Id);
@@ -146,4 +134,16 @@ public sealed partial class ExtensionHost : IExtensionHost, INotificationSink, I
         if (enabledChanged)
             RaiseSafe(() => EnabledChanged?.Invoke(_enabled), "EnabledChanged");
     }
+
+    private void RunOnUi(Action action)
+    {
+        if (_ui.HasThreadAccess)
+            action();
+        else
+            _ui.TryEnqueue(() => action());
+    }
+
+    private string KeyPrefix => $"{_extension.Id}:";
+
+    private string Prefix(string key) => KeyPrefix + key;
 }

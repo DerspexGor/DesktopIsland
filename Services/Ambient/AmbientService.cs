@@ -126,7 +126,7 @@ public sealed class AmbientService : IDisposable
         }
     }
 
-    private TimeSpan ReadGrace(IExtension extension)
+    private static TimeSpan ReadGrace(IExtension extension)
     {
         try { return extension.AmbientGrace; }
         catch (Exception ex)

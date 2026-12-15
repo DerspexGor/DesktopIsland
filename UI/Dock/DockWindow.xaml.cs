@@ -14,13 +14,12 @@ namespace DesktopIsland.UI;
 
 public sealed partial class DockWindow : Window
 {
-    public IntPtr Handle { get; }
-
     private readonly NotificationHub _hub = App.Instance.Notifications;
-
     private Storyboard? _hoverStoryboard;
     private readonly Dictionary<IExtension, FrameworkElement> _dockViews = [];
     private bool _compact;
+
+    public IntPtr Handle { get; }
 
     public DockWindow()
     {

@@ -155,8 +155,7 @@ internal static class DockerCli
             if (ct.IsCancellationRequested)
                 throw;      // отмену запросили снаружи
 
-            throw new TimeoutException(
-                $"docker {string.Join(' ', args)} timed out after {timeout.TotalSeconds:0} s");
+            throw new TimeoutException($"Docker CLI operation timed out after {timeout.TotalSeconds:0} s");
         }
 
         string output = await stdout;
@@ -231,7 +230,7 @@ internal static class DockerCli
             return _desktopCli;
 
         bool ok;
-        
+
         try
         {
             await RunAsync(["desktop", "version"], QueryTimeout, ct);

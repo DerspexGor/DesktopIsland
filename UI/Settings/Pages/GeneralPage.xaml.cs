@@ -17,12 +17,6 @@ public sealed partial class GeneralPage : UserControl
         LoadAutoHide();
         await RefreshAsync();
     }
-    private void LoadAutoHide()
-    {
-        _updating = true;
-        AutoHideSwitch.IsOn = App.Instance.Settings.Current.Dock.AutoHide;
-        _updating = false;
-    }
 
     private void OnAutoHideToggled(object sender, RoutedEventArgs e)
     {
@@ -31,6 +25,33 @@ public sealed partial class GeneralPage : UserControl
 
         bool on = AutoHideSwitch.IsOn;
         App.Instance.Settings.Update(a => a.Dock.AutoHide = on);
+    }
+
+    private async void OnStartupToggled(object sender, RoutedEventArgs e)
+    {
+        if (_updating)
+            return;
+
+        try
+        {
+            await StartupService.SetAsync(StartupSwitch.IsOn);
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Startup toggle failed", ex);
+        }
+
+        await RefreshAsync();   // показываем реальное состояние, а не то, что хотели
+    }
+
+    private async void OnOpenStartupSettings(object sender, RoutedEventArgs e) =>
+        await Launcher.LaunchUriAsync(new Uri("ms-settings:startupapps"));
+
+    private void LoadAutoHide()
+    {
+        _updating = true;
+        AutoHideSwitch.IsOn = App.Instance.Settings.Current.Dock.AutoHide;
+        _updating = false;
     }
 
     private async Task RefreshAsync()
@@ -75,23 +96,4 @@ public sealed partial class GeneralPage : UserControl
         StartupLink.Visibility = showLink ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private async void OnStartupToggled(object sender, RoutedEventArgs e)
-    {
-        if (_updating)
-            return;
-
-        try
-        {
-            await StartupService.SetAsync(StartupSwitch.IsOn);
-        }
-        catch (Exception ex)
-        {
-            Log.Error("Startup toggle failed", ex);
-        }
-
-        await RefreshAsync();   // показываем реальное состояние, а не то, что хотели
-    }
-
-    private async void OnOpenStartupSettings(object sender, RoutedEventArgs e) =>
-        await Launcher.LaunchUriAsync(new Uri("ms-settings:startupapps"));
 }

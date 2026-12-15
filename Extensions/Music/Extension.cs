@@ -16,6 +16,7 @@ public sealed partial class Extension : IExtension, IDisposable
     // Есть media session: пауза сессию не убирает
     public bool HasAmbient => _controller.IsAvailable;
     public TimeSpan AmbientGrace => TimeSpan.FromSeconds(3);
+
     public event Action? AmbientChanged;
 
     public void Initialize(IExtensionHost host) => _controller.Start(host);

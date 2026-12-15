@@ -8,15 +8,16 @@ namespace DesktopIsland;
 public partial class App : Application
 {
     private DispatcherQueue _ui = null!;
+    private readonly HashSet<IExtension> _failed = [];
+
     public static App Instance { get; private set; } = null!;
     public StartupService Startup { get; } = new();
-    public WindowManager WindowManager { get; private set; } = null!;
-    public TrayIconService TrayIcon { get; private set; } = null!;
-    public NotificationHub Notifications { get; private set; } = null!;
     public List<IExtension> Extensions { get; } = ExtensionRegistry.GetAll();
     public SettingsService Settings { get; private set; } = null!;
     public AmbientService Ambient { get; private set; } = null!;
-    private readonly HashSet<IExtension> _failed = [];
+    public NotificationHub Notifications { get; private set; } = null!;
+    public WindowManager WindowManager { get; private set; } = null!;
+    public TrayIconService TrayIcon { get; private set; } = null!;
     public bool IsFailed(IExtension extension) => _failed.Contains(extension);
 
     public IExtension? AmbientExtension => Ambient.Current;     // заменяет прежнее свойство
@@ -35,48 +36,6 @@ public partial class App : Application
         Instance = this;
         InitializeComponent();
         RegisterCrashLogging();
-    }
-
-    private void RegisterCrashLogging()
-    {
-        // Только лог, e.Handled не трогаем: сбои не скрываем
-        UnhandledException += (_, e) => Log.Error($"Unhandled UI exception: {e.Message}", e.Exception);
-
-        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
-        {
-            var ex = e.ExceptionObject as Exception;
-            Log.Error(
-                $"Fatal unhandled exception (terminating: {e.IsTerminating})" + (ex is null ? $": {e.ExceptionObject}" : ""),
-                ex);
-        };
-
-        TaskScheduler.UnobservedTaskException += (_, e) =>
-        {
-            Log.Error("Unobserved task exception", e.Exception);
-            e.SetObserved();
-        };
-    }
-
-    /// <summary>Расширение сломалось: пишем в лог и исключаем из Dock / Expand до перезапуска.</summary>
-    public void MarkFailed(IExtension extension, string where, Exception ex)
-    {
-        Log.Error($"Extension '{extension.Id}' failed in {where}; excluded until restart", ex);
-
-        if (_failed.Add(extension))
-            Ambient?.Refresh();
-    }
-
-    private static string GetVersion()
-    {
-        try
-        {
-            var v = Windows.ApplicationModel.Package.Current.Id.Version;
-            return $"{v.Major}.{v.Minor}.{v.Build}.{v.Revision}";
-        }
-        catch
-        {
-            return typeof(App).Assembly.GetName().Version?.ToString() ?? "?";
-        }
     }
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
@@ -104,8 +63,37 @@ public partial class App : Application
         TrayIcon = new TrayIconService();
     }
 
+    /// <summary>Расширение сломалось: пишем в лог и исключаем из Dock / Expand до перезапуска.</summary>
+    public void MarkFailed(IExtension extension, string where, Exception ex)
+    {
+        Log.Error($"Extension '{extension.Id}' failed in {where}; excluded until restart", ex);
+
+        if (_failed.Add(extension))
+            Ambient?.Refresh();
+    }
+
     public void Shutdown() =>
         _ui.TryEnqueue(DispatcherQueuePriority.Low, ShutdownCore);
+
+    private void RegisterCrashLogging()
+    {
+        // Только лог, e.Handled не трогаем: сбои не скрываем
+        UnhandledException += (_, e) => Log.Error($"Unhandled UI exception: {e.Message}", e.Exception);
+
+        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+        {
+            var ex = e.ExceptionObject as Exception;
+            Log.Error(
+                $"Fatal unhandled exception (terminating: {e.IsTerminating})" + (ex is null ? $": {e.ExceptionObject}" : ""),
+                ex);
+        };
+
+        TaskScheduler.UnobservedTaskException += (_, e) =>
+        {
+            Log.Error("Unobserved task exception", e.Exception);
+            e.SetObserved();
+        };
+    }
 
     private void ShutdownCore()
     {
@@ -117,6 +105,19 @@ public partial class App : Application
         Guard("Ambient Dispose", () => Ambient?.Dispose());
         Guard("TrayIcon Dispose", () => TrayIcon?.Dispose());
         Exit();
+    }
+
+    private static string GetVersion()
+    {
+        try
+        {
+            var v = Windows.ApplicationModel.Package.Current.Id.Version;
+            return $"{v.Major}.{v.Minor}.{v.Build}.{v.Revision}";
+        }
+        catch
+        {
+            return typeof(App).Assembly.GetName().Version?.ToString() ?? "?";
+        }
     }
 
     private static void Guard(string what, Action action)

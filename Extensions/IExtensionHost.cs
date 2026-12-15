@@ -10,6 +10,13 @@ public interface IExtensionHost
 
     /// <summary>Expand именно этого расширения сейчас на экране.</summary>
     bool IsExpandShowing { get; }
+    bool IsEnabled { get; }
+
+    /// <summary>
+    /// Это расширение сейчас выбранное Ambient: его вид уже в Dock. Решение «слать ли Signal,
+    /// который дублирует Ambient» принимает само расширение. Читается на UI-потоке.
+    /// </summary>
+    bool IsAmbientActive { get; }
 
     /// <summary>
     /// Expand этого расширения показан (true) или скрыт/переключён на другое (false).
@@ -17,14 +24,7 @@ public interface IExtensionHost
     /// Вызывается на UI-потоке.
     /// </summary>
     event Action<bool>? ExpandShowingChanged;
-    bool IsEnabled { get; }
     event Action<bool>? EnabledChanged;
-
-    /// <summary>
-    /// Это расширение сейчас выбранное Ambient: его вид уже в Dock. Решение «слать ли Signal,
-    /// который дублирует Ambient» принимает само расширение. Читается на UI-потоке.
-    /// </summary>
-    bool IsAmbientActive { get; }
 
     void OpenExpand(string? extensionId = null);
 }

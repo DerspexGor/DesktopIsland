@@ -7,11 +7,12 @@ namespace DesktopIsland.UI;
 
 public sealed partial class ExpandWindow : Window
 {
-    public string? SelectedExtensionId =>
-        (ExtensionNavigation.SelectedItem as IExtension)?.Id;
     private readonly Dictionary<IExtension, UIElement> _views = [];
     private bool _closed;
     private bool _refreshing;
+
+    public string? SelectedExtensionId =>
+        (ExtensionNavigation.SelectedItem as IExtension)?.Id;
 
     public ExpandWindow()
     {
@@ -39,6 +40,13 @@ public sealed partial class ExpandWindow : Window
 
         ExtensionNavigation.SelectedItem = extension;
     }
+
+    public void Reposition() =>
+        AppWindow.MoveAndResize(WindowHelper.GetBottomLeftRect(
+            this,
+            IslandLayout.ExpandWidth,
+            IslandLayout.ExpandHeight,
+            IslandLayout.ExpandMargin));
 
     /// <summary>Список включённых изменился (включили, выключили, поменяли порядок): пересобрать навигацию.</summary>
     private void RefreshExtensions()
@@ -142,13 +150,6 @@ public sealed partial class ExpandWindow : Window
         if (!App.Instance.WindowManager.IsIslandForeground())
             App.Instance.WindowManager.HideExpand();
     }
-
-    public void Reposition() =>
-        AppWindow.MoveAndResize(WindowHelper.GetBottomLeftRect(
-            this,
-            IslandLayout.ExpandWidth,
-            IslandLayout.ExpandHeight,
-            IslandLayout.ExpandMargin));
 
     private void OnClosed(object sender, WindowEventArgs args)
     {

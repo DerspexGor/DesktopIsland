@@ -1,6 +1,5 @@
 ﻿using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml.Media.Imaging;
-using System.Diagnostics;
 using Windows.Foundation;
 using Windows.Media.Control;
 using Windows.Storage.Streams;
@@ -145,6 +144,35 @@ public sealed partial class Controller : ObservableBase, IDisposable
     {
         if (enabled) Activate();
         else Deactivate();
+    }
+
+    private void Activate()
+    {
+        if (_active) return;
+        _active = true;
+
+        // Заново: базовая линия сбрасывается, после включения сигнал о текущем треке не нужен
+        _signals = new TrackSignals(_host!);
+        _ = InitializeAsync();
+    }
+
+    private void Deactivate()
+    {
+        if (!_active) return;
+        _active = false;
+
+        _positionTimer?.Stop();
+
+        if (_manager is not null)
+        {
+            _manager.CurrentSessionChanged -= OnCurrentSessionChanged;
+            _manager.SessionsChanged -= OnSessionsChanged;
+            _manager = null;
+        }
+
+        // _session = null делает незавершённые RefreshMediaPropertiesAsync устаревшими (Stale)
+        DetachSession();
+        ClearState();
     }
 
     private async Task InitializeAsync()
@@ -466,34 +494,6 @@ public sealed partial class Controller : ObservableBase, IDisposable
         Cover = null;
         Position = TimeSpan.Zero;
         Duration = TimeSpan.Zero;
-    }
-    private void Activate()
-    {
-        if (_active) return;
-        _active = true;
-
-        // Заново: базовая линия сбрасывается, после включения сигнал о текущем треке не нужен
-        _signals = new TrackSignals(_host!);
-        _ = InitializeAsync();
-    }
-
-    private void Deactivate()
-    {
-        if (!_active) return;
-        _active = false;
-
-        _positionTimer?.Stop();
-
-        if (_manager is not null)
-        {
-            _manager.CurrentSessionChanged -= OnCurrentSessionChanged;
-            _manager.SessionsChanged -= OnSessionsChanged;
-            _manager = null;
-        }
-
-        // _session = null делает незавершённые RefreshMediaPropertiesAsync устаревшими (Stale)
-        DetachSession();
-        ClearState();
     }
 
     public void Dispose()
