@@ -10,6 +10,40 @@ public sealed class Controller
 
     private INotificationSink? _sink;
     private readonly HashSet<string> _keys = [];
+    private bool _failNextExpandView;
+    private bool _failNextDockView;
+
+    public bool AmbientOn { get; private set; }
+    public event Action? AmbientChanged;
+    public void ArmExpandViewFault() => _failNextExpandView = true;
+    public bool TakeExpandViewFault()
+    {
+        bool armed = _failNextExpandView;
+        _failNextExpandView = false;
+        return armed;
+    }
+
+    public bool TakeDockViewFault()
+    {
+        bool armed = _failNextDockView;
+        _failNextDockView = false;
+        return armed;
+    }
+
+    /// <summary>Playground становится Ambient, его CreateDockView бросит исключение.</summary>
+    public void StartFailingAmbient()
+    {
+        _failNextDockView = true;
+        AmbientOn = true;
+        AmbientChanged?.Invoke();
+    }
+
+    public void StopAmbient()
+    {
+        _failNextDockView = false;
+        AmbientOn = false;
+        AmbientChanged?.Invoke();
+    }
 
     public void Attach(IExtensionHost host) => _sink = host.Notifications;
 

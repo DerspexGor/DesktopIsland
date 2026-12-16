@@ -30,8 +30,17 @@ public sealed partial class ExtensionRow(IExtension extension) : ObservableBase
     public bool IsAmbient
     {
         get => _isAmbient;
-        private set => SetProperty(ref _isAmbient, value);
+        private set
+        {
+            if (SetProperty(ref _isAmbient, value))
+                OnPropertyChanged(nameof(IsAmbientAvailable));
+        }
     }
+
+    public bool SupportsAmbient => Extension.SupportsAmbient;
+
+    /// <summary>Умеет Ambient, но сейчас не в Dock.</summary>
+    public bool IsAmbientAvailable => SupportsAmbient && !IsAmbient;
 
     private bool _isExpanded;
     public bool IsExpanded

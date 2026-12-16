@@ -99,7 +99,7 @@ public sealed partial class DockWindow : Window
     /// Embeds Dock into taskbar and raises its z-order.
     /// Periodically called by WindowManager.
     /// </summary>
-    public void PlaceInTaskbar(bool show = false) =>
+    public bool PlaceInTaskbar(bool show = false) =>
         WindowHelper.PlaceInTaskbar(
             this,
             IslandLayout.DockLeft,

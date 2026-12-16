@@ -10,6 +10,7 @@ namespace DesktopIsland.Extensions.Music;
 public sealed partial class Controller : ObservableBase, IDisposable
 {
     private bool _active;
+    private ILogger _log = NullLogger.Instance;
     private IExtensionHost? _host;
     private readonly DispatcherQueue _dispatcherQueue;
     private readonly DispatcherQueueTimer? _positionTimer;
@@ -133,6 +134,7 @@ public sealed partial class Controller : ObservableBase, IDisposable
     public void Start(IExtensionHost host)
     {
         _host = host;
+        _log = host.Log;
         host.ExpandShowingChanged += SetExpandActive;
         host.EnabledChanged += OnEnabledChanged;
 
@@ -195,7 +197,7 @@ public sealed partial class Controller : ObservableBase, IDisposable
         }
         catch (Exception ex)
         {
-            Log.Error("Music init failed", ex);
+            _log.Error("Music init failed", ex);
             IsAvailable = false;
             Title = "Music unavailable";
         }
@@ -382,7 +384,7 @@ public sealed partial class Controller : ObservableBase, IDisposable
         }
         catch (Exception ex)
         {
-            Log.Warn("Music properties failed", ex, throttleKey: "music-props");
+            _log.Warn("Music properties failed", ex, throttleKey: "music-props");
             if (Stale()) return;
             Cover = null;
             Done();
@@ -470,7 +472,7 @@ public sealed partial class Controller : ObservableBase, IDisposable
         }
         catch (Exception ex)
         {
-            Log.Warn("Music command failed", ex, throttleKey: "music-command");
+            _log.Warn("Music command failed", ex, throttleKey: "music-command");
         }
     }
 

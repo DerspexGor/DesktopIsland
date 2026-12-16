@@ -20,6 +20,8 @@ public sealed partial class ExtensionHost : IExtensionHost, INotificationSink, I
     private readonly AmbientService _ambient;
     private bool _enabled;
     private bool _signals;
+    private readonly ILogger _log;
+    public ILogger Log => _log;
 
     public ExtensionHost(
         IExtension extension,
@@ -29,6 +31,7 @@ public sealed partial class ExtensionHost : IExtensionHost, INotificationSink, I
         AmbientService ambient)
     {
         _extension = extension;
+        _log = Common.Log.For(extension.Id);
         _hub = hub;
         _windows = windows;
         _settings = settings;
@@ -132,7 +135,10 @@ public sealed partial class ExtensionHost : IExtensionHost, INotificationSink, I
             _hub.WithdrawPrefix(KeyPrefix);
 
         if (enabledChanged)
+        {
+            _log.Info(_enabled ? "Enabled" : "Disabled");
             RaiseSafe(() => EnabledChanged?.Invoke(_enabled), "EnabledChanged");
+        }
     }
 
     private void RunOnUi(Action action)

@@ -108,7 +108,20 @@ public sealed partial class ExpandWindow : Window
         }
         catch (Exception ex)
         {
-            Log.Error($"Extension '{extension.Id}' failed in CreateExpandView", ex, throttleKey: $"expand-view:{extension.Id}");
+            var log = App.Instance.LogOf(extension);
+
+            if (log is null)
+            {
+                Log.Error($"Extension '{extension.Id}' failed in CreateExpandView", ex, throttleKey: $"expand-view:{extension.Id}");
+            }
+            else
+            {
+                log.Error("Failed in CreateExpandView", ex, throttleKey: "expand-view");
+                Log.Warn(
+                    $"Extension '{extension.Id}' failed in CreateExpandView. Details are in the extension log.",
+                    throttleKey: $"expand-view:{extension.Id}");
+            }
+
             view = CreateFailedPlaceholder(extension);
             return false;
         }

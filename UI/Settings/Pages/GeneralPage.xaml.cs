@@ -14,9 +14,15 @@ public sealed partial class GeneralPage : UserControl
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
+        App.Instance.Settings.SaveFailed += OnSaveFailed;
         LoadAutoHide();
-        await RefreshAsync();
+        await SafeRefreshAsync();
     }
+
+    private void OnUnloaded(object sender, RoutedEventArgs e) =>
+        App.Instance.Settings.SaveFailed -= OnSaveFailed;
+
+    private void OnSaveFailed(Exception ex) => SaveError.IsOpen = true;
 
     private void OnAutoHideToggled(object sender, RoutedEventArgs e)
     {
@@ -41,7 +47,20 @@ public sealed partial class GeneralPage : UserControl
             Log.Error("Startup toggle failed", ex);
         }
 
-        await RefreshAsync();   // показываем реальное состояние, а не то, что хотели
+        await SafeRefreshAsync();
+    }
+
+    private async Task SafeRefreshAsync()
+    {
+        try
+        {
+            await RefreshAsync();
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Startup state refresh failed", ex, throttleKey: "startup-refresh");
+            Apply(isOn: false, enabled: false, "Couldn't read the startup state");
+        }
     }
 
     private async void OnOpenStartupSettings(object sender, RoutedEventArgs e) =>

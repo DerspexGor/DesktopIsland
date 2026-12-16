@@ -59,10 +59,17 @@ public sealed class SettingsService
         }
         catch (Exception ex)
         {
-            Log.Error("Settings load failed; broken file moved to .bak", ex);
+            Log.Error("Settings load failed", ex);
 
-            // Битый файл не затираем молча: откладываем в .bak и стартуем с умолчаний
-            try { File.Move(FilePath, FilePath + ".bak", overwrite: true); } catch { }
+            try
+            {
+                File.Move(FilePath, FilePath + ".bak", overwrite: true);
+                Log.Warn("Broken settings.json moved to settings.json.bak; defaults are used");
+            }
+            catch (Exception moveEx)
+            {
+                Log.Warn("Couldn't move broken settings.json to .bak", moveEx);
+            }
 
             return new AppSettings();
         }

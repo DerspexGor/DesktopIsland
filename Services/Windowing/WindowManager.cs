@@ -14,6 +14,7 @@ public sealed partial class WindowManager
     private ExpandWindow? _expandWindow;
     private SettingsWindow? _settingsWindow;
     private bool _isExpandVisible;
+    private bool _placementFailing;
 
     // Состояние Dock хранится раздельно:
     private bool _manualHidden;                 // пользователь нажал Hide в трее; приоритет над всем
@@ -203,7 +204,14 @@ public sealed partial class WindowManager
             return;
         }
 
-        _dockWindow.PlaceInTaskbar(show: true);
+        bool placed = _dockWindow.PlaceInTaskbar(show: true);
+
+        if (!placed && !_placementFailing)
+            Log.Warn("Dock placement in taskbar failed (taskbar not found or SetWindowPos failed)");
+        else if (placed && _placementFailing)
+            Log.Info("Dock placement recovered");
+
+        _placementFailing = !placed;
     }
 
     /// <summary>Hide / Show в трее. Show снимает ручное скрытие и возвращает автоматику.</summary>

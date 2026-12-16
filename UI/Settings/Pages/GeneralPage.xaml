@@ -2,10 +2,19 @@
     x:Class="DesktopIsland.UI.GeneralPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    Loaded="OnLoaded">
+    Loaded="OnLoaded"
+    Unloaded="OnUnloaded">
 
     <StackPanel Spacing="16">
         <TextBlock Text="General" FontSize="26" FontWeight="SemiBold" />
+
+        <InfoBar
+            x:Name="SaveError"
+            Severity="Error"
+            IsClosable="True"
+            IsOpen="False"
+            Title="Couldn't save settings"
+            Message="Changes are applied, but will be lost after restart." />
 
         <Border
             Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"

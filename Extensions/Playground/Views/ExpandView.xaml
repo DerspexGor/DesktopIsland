@@ -117,6 +117,22 @@
                     <Button Content="Same Key replaces (progress)" Tag="progress" Click="OnPresetClick" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" />
                     <Button Content="Hidden while own Expand open (no delay)" Tag="hidden" Click="OnPresetClick" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" />
                 </StackPanel>
+
+                <TextBlock
+                    Text="Isolation tests"
+                    Style="{StaticResource BodyStrongTextBlockStyle}"
+                    Margin="0,8,0,0" />
+
+                <StackPanel Spacing="4">
+                    <Button Content="Arm CreateExpandView failure" Click="OnArmExpandFaultClick" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" />
+                    <Button Content="Ambient ON + CreateDockView failure" Click="OnDockFaultClick" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" />
+                    <Button Content="Ambient OFF" Click="OnAmbientOffClick" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" />
+                </StackPanel>
+
+                <TextBlock
+                    Text="Expand: arm, switch Playground off and on in Settings, open its tab. Dock: Playground must be first in Settings order."
+                    Style="{StaticResource SecondaryCaptionStyle}"
+                    TextWrapping="Wrap" />
             </StackPanel>
         </ScrollViewer>
     </Grid>

@@ -10,6 +10,11 @@ public partial class App : Application
     private DispatcherQueue _ui = null!;
     private readonly HashSet<IExtension> _failed = [];
 
+    private readonly Dictionary<IExtension, ILogger> _logs = [];
+
+    /// <summary>Логгер расширения, выданный его хостом. null, пока хост не создан.</summary>
+    public ILogger? LogOf(IExtension extension) => _logs.GetValueOrDefault(extension);
+
     public static App Instance { get; private set; } = null!;
     public StartupService Startup { get; } = new();
     public List<IExtension> Extensions { get; } = ExtensionRegistry.GetAll();
@@ -51,7 +56,11 @@ public partial class App : Application
         {
             try
             {
-                extension.Initialize(new ExtensionHost(extension, Notifications, WindowManager, Settings, Ambient));
+                var host = new ExtensionHost(extension, Notifications, WindowManager, Settings, Ambient);
+                _logs[extension] = host.Log;
+
+                extension.Initialize(host);
+                host.Log.Info($"Initialized (enabled: {Settings.For(extension.Id).Enabled})");
             }
             catch (Exception ex)
             {
@@ -66,10 +75,35 @@ public partial class App : Application
     /// <summary>Расширение сломалось: пишем в лог и исключаем из Dock / Expand до перезапуска.</summary>
     public void MarkFailed(IExtension extension, string where, Exception ex)
     {
-        Log.Error($"Extension '{extension.Id}' failed in {where}; excluded until restart", ex);
+        var log = LogOf(extension);
 
         if (_failed.Add(extension))
+        {
+            if (log is null)
+            {
+                // Хоста ещё нет, логгера расширения тоже: полный стек идёт в общий лог
+                Log.Error($"Extension '{extension.Id}' failed in {where}; excluded until restart", ex);
+            }
+            else
+            {
+                log.Error($"Failed in {where}; excluded until restart", ex);
+                Log.Error($"Extension '{extension.Id}' failed in {where}; excluded until restart. Details are in the extension log.");
+            }
+
             Ambient?.Refresh();
+        }
+        else if (log is not null)
+        {
+            log.Warn(
+                $"Failed again in {where}: {ex.GetType().Name}: {ex.Message}",
+                throttleKey: $"failed-again:{where}");
+        }
+        else
+        {
+            Log.Warn(
+                $"Extension '{extension.Id}' failed again in {where}: {ex.GetType().Name}: {ex.Message}",
+                throttleKey: $"failed-again:{extension.Id}:{where}");
+        }
     }
 
     public void Shutdown() =>

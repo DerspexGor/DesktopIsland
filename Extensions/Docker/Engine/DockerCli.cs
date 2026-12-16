@@ -216,7 +216,7 @@ internal static class DockerCli
     /// Выполняется ли `docker desktop`. Положительный результат кэшируется, отрицательный перепроверяется раз в минуту.
     /// Вызывается из опроса (под его блокировкой), поэтому гонок нет.
     /// </summary>
-    public static async Task<bool> HasDesktopCliAsync(CancellationToken ct)
+    public static async Task<bool> HasDesktopCliAsync(ILogger log, CancellationToken ct)
     {
         string? path = Locate();
 
@@ -242,7 +242,7 @@ internal static class DockerCli
         }
         catch (Exception ex)
         {
-            Log.Warn("docker desktop version failed", ex, throttleKey: "docker-desktop-version");
+            log.Warn("docker desktop version failed", ex, throttleKey: "docker-desktop-version");
             ok = false;
         }
 
@@ -256,7 +256,7 @@ internal static class DockerCli
     /// Состояние Docker Desktop из `docker desktop status --format json`: "running", "paused" и т. д.
     /// null, если определить не удалось.
     /// </summary>
-    public static async Task<string?> GetDesktopStatusAsync(CancellationToken ct)
+    public static async Task<string?> GetDesktopStatusAsync(ILogger log, CancellationToken ct)
     {
         try
         {
@@ -271,7 +271,7 @@ internal static class DockerCli
         }
         catch (Exception ex)
         {
-            Log.Warn("docker desktop status failed", ex, throttleKey: "docker-desktop-status");
+            log.Warn("docker desktop status failed", ex, throttleKey: "docker-desktop-status");
             return null;
         }
     }

@@ -13,6 +13,7 @@ public sealed partial class Extension : IExtension, IDisposable
     public string Name => "Music";
     public string Icon => "\uE189";
 
+    public bool SupportsAmbient => true;
     // Есть media session: пауза сессию не убирает
     public bool HasAmbient => _controller.IsAvailable;
     public TimeSpan AmbientGrace => TimeSpan.FromSeconds(3);

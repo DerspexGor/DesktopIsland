@@ -8,6 +8,9 @@ public interface IExtension
     string Name { get; }
     string Icon { get; }
 
+    /// <summary>Расширение умеет показывать Ambient в Dock (есть CreateDockView). Статическое, в отличие от HasAmbient.</summary>
+    bool SupportsAmbient => false;
+
     /// <summary>Есть что показать в Dock сейчас. Меняется во время работы: см. AmbientChanged.</summary>
     bool HasAmbient => false;
 

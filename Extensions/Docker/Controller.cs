@@ -5,6 +5,7 @@ namespace DesktopIsland.Extensions.Docker;
 
 public sealed partial class Controller : ObservableBase, IDisposable
 {
+    private ILogger _log = NullLogger.Instance;
     private IExtensionHost? _host;
     public enum EngineState { Unknown, Unavailable, Starting, Running, Stopping }
     private EngineState _engineState = EngineState.Unknown;
@@ -216,6 +217,7 @@ public sealed partial class Controller : ObservableBase, IDisposable
 
     public void Attach(IExtensionHost host)
     {
+        _log = host.Log;
         _host = host;
         _signals = new CrashSignals(host);
         host.ExpandShowingChanged += OnExpandShowingChanged;
@@ -350,7 +352,7 @@ public sealed partial class Controller : ObservableBase, IDisposable
     /// <summary>
     /// Desktop на паузе? Пока флаг стоит, CLI не запускается: снятие паузы заметит успешный запрос списка.
     /// </summary>
-    private async Task<bool> CheckDesktopPausedAsync(CancellationToken ct)
+    private async Task<bool> CheckDesktopPausedAsync(ILogger log, CancellationToken ct)
     {
         if (IsDesktopPaused)
             return true;
@@ -360,7 +362,7 @@ public sealed partial class Controller : ObservableBase, IDisposable
 
         _pauseCheckedAt = DateTime.UtcNow;
 
-        string? status = await DockerCli.GetDesktopStatusAsync(ct);
+        string? status = await DockerCli.GetDesktopStatusAsync(_log, ct);
         return string.Equals(status, "paused", StringComparison.OrdinalIgnoreCase);
     }
 
@@ -376,7 +378,7 @@ public sealed partial class Controller : ObservableBase, IDisposable
     // ───────────── Список контейнеров ─────────────
 
     /// <summary>tick сразу, затем каждые interval, пока не отменят.</summary>
-    private static async Task PollAsync(
+    private async Task PollAsync(
         TimeSpan interval, Func<CancellationToken, Task> tick, CancellationToken ct)
     {
         try
@@ -396,7 +398,7 @@ public sealed partial class Controller : ObservableBase, IDisposable
                 catch (Exception ex)
                 {
                     // Опрос не должен умирать молча: пишем не чаще раза в минуту и пробуем на следующем тике
-                    Log.Error("Docker poll tick failed", ex, throttleKey: $"docker-poll:{tick.Method.Name}");
+                    _log.Error("Docker poll tick failed", ex, throttleKey: $"docker-poll:{tick.Method.Name}");
                 }
             }
             while (await timer.WaitForNextTickAsync(ct));
@@ -460,7 +462,7 @@ public sealed partial class Controller : ObservableBase, IDisposable
         }
         catch (Exception ex)
         {
-            Log.Warn("Docker context read failed", ex, throttleKey: "docker-context");
+            _log.Warn("Docker context read failed", ex, throttleKey: "docker-context");
 
             // Активный context не прочитался: не подставляем никакой другой Engine
             CanManageDesktop = false;
@@ -471,7 +473,7 @@ public sealed partial class Controller : ObservableBase, IDisposable
 
         UseEndpoint(endpoint);
         // Desktop-интеграция: только если активный Engine принадлежит Desktop и его команды работают
-        CanManageDesktop = endpoint.IsDockerDesktop && await DockerCli.HasDesktopCliAsync(ct);
+        CanManageDesktop = endpoint.IsDockerDesktop && await DockerCli.HasDesktopCliAsync(_log, ct);
 
         // Недавний сбой не-pipe context: состояние остаётся прежним до следующей попытки
         if (DateTime.UtcNow < _retryAfter)
@@ -501,7 +503,7 @@ public sealed partial class Controller : ObservableBase, IDisposable
                 if (detail != _lastFailure)
                 {
                     _lastFailure = detail;
-                    Log.Warn($"Docker engine connection failed: {detail}", ex is HttpRequestException or IOException ? null : ex);
+                    _log.Warn($"Docker engine connection failed: {detail}", ex is HttpRequestException or IOException ? null : ex);
                 }
             }
         }
@@ -517,7 +519,7 @@ public sealed partial class Controller : ObservableBase, IDisposable
             // 503 от Docker Desktop: возможно, Pause. Она не снимается `docker desktop start`
             IsDesktopPaused = CanManageDesktop
                 && failure is HttpRequestException { StatusCode: HttpStatusCode.ServiceUnavailable }
-                && await CheckDesktopPausedAsync(ct);
+                && await CheckDesktopPausedAsync(_log, ct);
 
             if (IsDesktopPaused)
             {
@@ -565,7 +567,7 @@ public sealed partial class Controller : ObservableBase, IDisposable
         }
         catch (Exception ex)
         {
-            Log.Error("Docker Desktop start/stop failed", ex);
+            _log.Error("Docker Desktop start/stop failed", ex);
             StatusText = start ? "Couldn't start Docker" : "Couldn't stop Docker";
         }
         finally
@@ -591,7 +593,7 @@ public sealed partial class Controller : ObservableBase, IDisposable
         catch (Exception ex)
         {
             // Включая отмену при смене context: клиент заменён, элемент скоро исчезнет из списка
-            Log.Warn("Docker stats failed", ex, throttleKey: "docker-stats");
+            _log.Warn("Docker stats failed", ex, throttleKey: "docker-stats");
             item.ClearStats();
         }
     }
@@ -672,7 +674,7 @@ public sealed partial class Controller : ObservableBase, IDisposable
         catch (Exception ex)
         {
             // Включая отмену при смене context: действие шло на прежний Engine
-            Log.Error("Docker action failed", ex);
+            _log.Error("Docker action failed", ex);
         }
         finally
         {

@@ -11,25 +11,20 @@ public interface ILogger
 }
 
 /// <summary>Один файл лога: свой lock, ротация, throttle. Открывается лениво при первой записи.</summary>
-internal sealed class LogFile : ILogger
+internal sealed class LogFile(string fileName, Func<string>? header = null) : ILogger
 {
+    private readonly Func<string>? _header = header;
     private const int KeepFiles = 3;
     private const long MaxBytes = 1_000_000;
     private static readonly TimeSpan ThrottleWindow = TimeSpan.FromMinutes(1);
 
-    private readonly string _baseName;
-    private readonly string _extension;
+    private readonly string _baseName = Path.GetFileNameWithoutExtension(fileName);
+    private readonly string _extension = Path.GetExtension(fileName);
     private readonly Lock _gate = new();
     private readonly Dictionary<string, DateTime> _lastByKey = [];
 
     private StreamWriter? _writer;
     private long _size;
-
-    public LogFile(string fileName)
-    {
-        _baseName = Path.GetFileNameWithoutExtension(fileName);
-        _extension = Path.GetExtension(fileName);
-    }
 
     public void Info(string message) => Write("INFO", message, null, null);
 
@@ -42,7 +37,7 @@ internal sealed class LogFile : ILogger
     private void Write(string level, string message, Exception? ex, string? throttleKey)
     {
 #if DEBUG
-        Debug.WriteLine($"[{level}] {message}{(ex is null ? "" : " | " + ex.Message)}");
+        Debug.WriteLine($"[{level}] [{_baseName}] {message}{(ex is null ? "" : " | " + ex.Message)}");
 #endif
         try
         {
@@ -112,6 +107,13 @@ internal sealed class LogFile : ILogger
         {
             AutoFlush = true
         };
+
+        if (_header is not null)
+        {
+            string line = $"{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff} INFO  {_header()}";
+            _writer.WriteLine(line);
+            _size += Encoding.UTF8.GetByteCount(line) + 2;
+        }
     }
 
     private void Rotate()

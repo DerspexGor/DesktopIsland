@@ -1,4 +1,5 @@
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
 
 namespace DesktopIsland.Extensions.Playground;
 
@@ -14,7 +15,31 @@ public sealed partial class Extension : IExtension
     // Иначе ExtensionHost срежет приоритет до Normal и High/Critical не проверить
     public NotificationPriority MaxPriority => NotificationPriority.Critical;
 
+    // Ambient включается кнопкой из Expand: нужен для проверки сбоя CreateDockView
+    public bool SupportsAmbient => true;
+    public bool HasAmbient => _controller.AmbientOn;
+
+    public event Action? AmbientChanged
+    {
+        add => _controller.AmbientChanged += value;
+        remove => _controller.AmbientChanged -= value;
+    }
+
     public void Initialize(IExtensionHost host) => _controller.Attach(host);
 
-    public FrameworkElement CreateExpandView() => new ExpandView(_controller);
+    public FrameworkElement CreateDockView()
+    {
+        if (_controller.TakeDockViewFault())
+            throw new InvalidOperationException("Playground: forced CreateDockView failure");
+
+        return new TextBlock { Text = "Playground ambient", VerticalAlignment = VerticalAlignment.Center };
+    }
+
+    public FrameworkElement CreateExpandView()
+    {
+        if (_controller.TakeExpandViewFault())
+            throw new InvalidOperationException("Playground: forced CreateExpandView failure");
+
+        return new ExpandView(_controller);
+    }
 }

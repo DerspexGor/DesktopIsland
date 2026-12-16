@@ -155,12 +155,28 @@
                                         CornerRadius="8"
                                         Padding="6,1"
                                         VerticalAlignment="Center"
-                                        Background="{ThemeResource AccentFillColorDefaultBrush}">
+                                        Background="{ThemeResource AccentFillColorDefaultBrush}"
+                                        ToolTipService.ToolTip="Shown in the Dock now">
 
                                         <TextBlock
                                             Text="Dock"
                                             FontSize="10"
                                             Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}" />
+                                    </Border>
+
+                                    <Border
+                                        Visibility="{x:Bind IsAmbientAvailable, Mode=OneWay}"
+                                        CornerRadius="8"
+                                        Padding="5,0"
+                                        VerticalAlignment="Center"
+                                        BorderThickness="1"
+                                        BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"
+                                        ToolTipService.ToolTip="Can be shown in the Dock, not active now">
+
+                                        <TextBlock
+                                            Text="Dock"
+                                            FontSize="10"
+                                            Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                     </Border>
 
                                     <Border

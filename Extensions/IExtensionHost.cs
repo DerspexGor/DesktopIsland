@@ -6,6 +6,8 @@
 /// </summary>
 public interface IExtensionHost
 {
+    /// <summary>Логгер этого расширения (файл ext-{Id}.log). Категорию выбирает хост по Extension.Id.</summary>
+    ILogger Log { get; }
     INotificationSink Notifications { get; }
 
     /// <summary>Expand именно этого расширения сейчас на экране.</summary>

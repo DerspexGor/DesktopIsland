@@ -45,6 +45,12 @@ public sealed partial class ExpandView : UserControl
 
     private void OnWithdrawAllClick(object sender, RoutedEventArgs e) => _controller.WithdrawAll();
 
+    private void OnArmExpandFaultClick(object sender, RoutedEventArgs e) => _controller.ArmExpandViewFault();
+
+    private void OnDockFaultClick(object sender, RoutedEventArgs e) => _controller.StartFailingAmbient();
+
+    private void OnAmbientOffClick(object sender, RoutedEventArgs e) => _controller.StopAmbient();
+
     private async void OnPresetClick(object sender, RoutedEventArgs e)
     {
         if (sender is Button { Tag: string name })
