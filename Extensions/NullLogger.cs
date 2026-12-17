@@ -1,4 +1,4 @@
-﻿namespace DesktopIsland.Common;
+﻿namespace DesktopIsland.Extensions;
 
 /// <summary>Логгер-заглушка: значение по умолчанию, пока расширение не подключено к хосту.</summary>
 public sealed class NullLogger : ILogger

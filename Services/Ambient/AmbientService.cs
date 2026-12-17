@@ -50,8 +50,17 @@ public sealed class AmbientService : IDisposable
 
     private void OnAmbientChanged(Entry entry)
     {
-        ApplyRaw(entry);
-        Recompute();
+        // Мы внутри события расширения: исключение приложения (подписчики Changed) не должно
+        // вылететь в код расширения и записаться как его сбой
+        try
+        {
+            ApplyRaw(entry);
+            Recompute();
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error($"Ambient update after '{entry.Extension.Id}' AmbientChanged failed", ex, throttleKey: "ambient-update");
+        }
     }
 
     /// <summary>Порядок или включённость поменялись: выключенные сбрасываем, остальные сверяем с HasAmbient.</summary>
@@ -155,7 +164,7 @@ public sealed class AmbientService : IDisposable
             return;
 
         Current = next;
-        Log.Info($"Ambient: {next?.Id ?? "none"}");
+        AppLog.Info($"Ambient: {next?.Id ?? "none"}");
         Changed?.Invoke();
     }
 

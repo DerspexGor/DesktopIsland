@@ -5,8 +5,7 @@ namespace DesktopIsland.Services;
 /// <summary>settings.json в LocalAppData. Любое изменение сохраняется сразу и поднимает Changed. UI-поток.</summary>
 public sealed class SettingsService
 {
-    private static readonly string Dir = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DesktopIsland");
+    private static readonly string Dir = AppPaths.SettingsDirectory;
     private static readonly string FilePath = Path.Combine(Dir, "settings.json");
 
     public AppSettings Current { get; }
@@ -18,7 +17,7 @@ public sealed class SettingsService
 
     public SettingsService(IEnumerable<string> extensionIds)
     {
-        Current = Load();
+        Current = Load(out bool unreadable);
 
         // Новые расширения дописываются в конец с настройками по умолчанию.
         // Неизвестные Id не удаляем: например, Playground есть только в DEBUG, а порядок терять не надо.
@@ -28,7 +27,10 @@ public sealed class SettingsService
                 Current.Extensions.Add(new ExtensionSettings { Id = id });
         }
 
-        Save();
+        // Файл не прочитался (но мог быть исправным): значения по умолчанию его не затирают,
+        // файл перезапишется при первом изменении настроек пользователем
+        if (!unreadable)
+            Save();
     }
 
     public ExtensionSettings For(string extensionId) =>
@@ -41,8 +43,10 @@ public sealed class SettingsService
         Changed?.Invoke();
     }
 
-    private static AppSettings Load()
+    private static AppSettings Load(out bool unreadable)
     {
+        unreadable = false;
+
         try
         {
             if (!File.Exists(FilePath))
@@ -57,18 +61,25 @@ public sealed class SettingsService
             settings.Extensions ??= [];
             return settings;
         }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Файл занят (антивирус, синхронизация) или недоступен: это не значит, что он битый
+            unreadable = true;
+            AppLog.Error("Settings read failed; defaults are used, the file is left untouched", ex);
+            return new AppSettings();
+        }
         catch (Exception ex)
         {
-            Log.Error("Settings load failed", ex);
+            AppLog.Error("Settings load failed", ex);
 
             try
             {
                 File.Move(FilePath, FilePath + ".bak", overwrite: true);
-                Log.Warn("Broken settings.json moved to settings.json.bak; defaults are used");
+                AppLog.Warn("Broken settings.json moved to settings.json.bak; defaults are used");
             }
             catch (Exception moveEx)
             {
-                Log.Warn("Couldn't move broken settings.json to .bak", moveEx);
+                AppLog.Warn("Couldn't move broken settings.json to .bak", moveEx);
             }
 
             return new AppSettings();
@@ -88,7 +99,7 @@ public sealed class SettingsService
         }
         catch (Exception ex)
         {
-            Log.Error("Settings save failed", ex, throttleKey: "settings-save");
+            AppLog.Error("Settings save failed", ex, throttleKey: "settings-save");
             SaveFailed?.Invoke(ex);
         }
     }

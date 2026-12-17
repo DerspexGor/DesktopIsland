@@ -32,6 +32,7 @@ public sealed partial class ExtensionsPage : UserControl
         App.Instance.Settings.Changed += Sync;
         App.Instance.Settings.SaveFailed += OnSaveFailed;
         App.Instance.Ambient.Changed += Sync;
+        App.Instance.FailedChanged += Sync;
         Sync();
     }
 
@@ -40,6 +41,7 @@ public sealed partial class ExtensionsPage : UserControl
         App.Instance.Settings.Changed -= Sync;
         App.Instance.Settings.SaveFailed -= OnSaveFailed;
         App.Instance.Ambient.Changed -= Sync;
+        App.Instance.FailedChanged -= Sync;
     }
 
     private void OnSaveFailed(Exception ex)
@@ -105,21 +107,6 @@ public sealed partial class ExtensionsPage : UserControl
         }
 
         row.IsExpanded = !row.IsExpanded;
-    }
-
-    private static bool IsInteractive(
-        DependencyObject? element,
-        object header)
-    {
-        while (element is not null && !ReferenceEquals(element, header))
-        {
-            if (element is ToggleSwitch or FrameworkElement { Tag: "grip" })
-                return true;
-
-            element = VisualTreeHelper.GetParent(element);
-        }
-
-        return false;
     }
 
     // ───────────── Drag handle ─────────────

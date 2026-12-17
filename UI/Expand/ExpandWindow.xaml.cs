@@ -31,6 +31,7 @@ public sealed partial class ExpandWindow : Window
     {
         RefreshExtensions();
         App.Instance.Settings.Changed += RefreshExtensions;
+        App.Instance.FailedChanged += RefreshExtensions;
     }
 
     public void SelectExtension(string id)
@@ -108,19 +109,8 @@ public sealed partial class ExpandWindow : Window
         }
         catch (Exception ex)
         {
-            var log = App.Instance.LogOf(extension);
-
-            if (log is null)
-            {
-                Log.Error($"Extension '{extension.Id}' failed in CreateExpandView", ex, throttleKey: $"expand-view:{extension.Id}");
-            }
-            else
-            {
-                log.Error("Failed in CreateExpandView", ex, throttleKey: "expand-view");
-                Log.Warn(
-                    $"Extension '{extension.Id}' failed in CreateExpandView. Details are in the extension log.",
-                    throttleKey: $"expand-view:{extension.Id}");
-            }
+            // Вид не создался: заглушка, расширение остаётся включённым, следующий выбор попробует снова
+            App.Instance.ReportError(extension, "CreateExpandView", ex);
 
             view = CreateFailedPlaceholder(extension);
             return false;
@@ -143,7 +133,7 @@ public sealed partial class ExpandWindow : Window
         },
         new TextBlock
         {
-            Text = "Details were written to the log.",
+            Text = $"Details are in ext-{extension.Id}.log",
             Style = (Style)Application.Current.Resources["SecondaryCaptionStyle"],
             TextAlignment = TextAlignment.Center
         }
@@ -169,6 +159,7 @@ public sealed partial class ExpandWindow : Window
         _closed = true;
 
         App.Instance.Settings.Changed -= RefreshExtensions;
+        App.Instance.FailedChanged -= RefreshExtensions;
         ExtensionContent.Content = null;
         _views.Clear();
     }

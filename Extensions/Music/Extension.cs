@@ -20,7 +20,7 @@ public sealed partial class Extension : IExtension, IDisposable
 
     public event Action? AmbientChanged;
 
-    public void Initialize(IExtensionHost host) => _controller.Start(host);
+    public void Initialize(IExtensionHost host) => _controller.Attach(host);
 
     public FrameworkElement CreateDockView() => new DockView(_controller);
 

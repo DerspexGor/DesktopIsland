@@ -8,20 +8,21 @@ namespace DesktopIsland.Services;
 /// Контракт расширения с Dock. Политика отправителя здесь (потолок приоритета, префикс Key,
 /// отсечка при открытом Expand, снятие Persistent при открытии Expand), общий арбитраж в NotificationHub.
 /// Любой поток: вызовы переносятся на UI-поток.
+/// Граница с расширением: данные расширения проверяются здесь (Key, Duration, MaxPriority), а его колбэки
+/// (OnClick) вызываются под защитой. Ошибки самого приложения (хаб, окна) не маскируются под сбой расширения.
 /// </summary>
 public sealed partial class ExtensionHost : IExtensionHost, INotificationSink, IDisposable
 {
     private readonly IExtension _extension;
     private readonly NotificationHub _hub;
     private readonly WindowManager _windows;
-    private readonly DispatcherQueue _ui = DispatcherQueue.GetForCurrentThread();   // хост создаётся на UI-потоке
-    private bool _wasShowing;
     private readonly SettingsService _settings;
     private readonly AmbientService _ambient;
+    private readonly DispatcherQueue _ui = DispatcherQueue.GetForCurrentThread();   // хост создаётся на UI-потоке
+    private bool _wasShowing;
     private bool _enabled;
     private bool _signals;
-    private readonly ILogger _log;
-    public ILogger Log => _log;
+    private bool _disposed;
 
     public ExtensionHost(
         IExtension extension,
@@ -31,7 +32,7 @@ public sealed partial class ExtensionHost : IExtensionHost, INotificationSink, I
         AmbientService ambient)
     {
         _extension = extension;
-        _log = Common.Log.For(extension.Id);
+        Log = AppLog.For(extension.Id);
         _hub = hub;
         _windows = windows;
         _settings = settings;
@@ -44,6 +45,8 @@ public sealed partial class ExtensionHost : IExtensionHost, INotificationSink, I
         _windows.ExpandStateChanged += OnExpandStateChanged;
         _settings.Changed += OnSettingsChanged;
     }
+
+    public ILogger Log { get; }
 
     public INotificationSink Notifications => this;
 
@@ -59,28 +62,60 @@ public sealed partial class ExtensionHost : IExtensionHost, INotificationSink, I
     public void OpenExpand(string? extensionId = null) =>
         _windows.ShowExpand(extensionId ?? _extension.Id);
 
-    void INotificationSink.Post(DockNotification n) => RunOnUi(() => PostCore(n));
+    void INotificationSink.Post(DockNotification n)
+    {
+        // Ошибка вызывающего: бросаем сразу и одинаково из любого потока
+        ArgumentNullException.ThrowIfNull(n);
+        ArgumentException.ThrowIfNullOrEmpty(n.Key);
 
-    void INotificationSink.Withdraw(string key) => RunOnUi(() => _hub.Withdraw(Prefix(key)));
+        RunOnUi(() => PostCore(n));
+    }
+
+    void INotificationSink.Withdraw(string key)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(key);
+        RunOnUi(() => _hub.Withdraw(Prefix(key)));
+    }
 
     void INotificationSink.WithdrawAll() => RunOnUi(() => _hub.WithdrawPrefix(KeyPrefix));
 
+    /// <summary>Отписка от событий приложения. Идемпотентна. После вызова хост сигналов не принимает.</summary>
     public void Dispose()
     {
+        if (_disposed)
+            return;
+
+        _disposed = true;
+        _enabled = false;
         _windows.ExpandStateChanged -= OnExpandStateChanged;
         _settings.Changed -= OnSettingsChanged;
     }
 
+    /// <summary>Расширение признано упавшим: сигналы больше не принимаем, уже показанные снимаем.</summary>
+    public void Quarantine()
+    {
+        Dispose();
+        _hub.WithdrawPrefix(KeyPrefix);
+    }
+
     private void PostCore(DockNotification n)
     {
-        if (!SignalsAllowed)
+        if (_disposed || !SignalsAllowed)
             return;
 
         // Пока открыт Expand расширения, его данные пользователь и так видит: сигналы (любые) не показываем
         if (IsExpandShowing)
             return;
 
-        var priority = (NotificationPriority)Math.Min((int)n.Priority, (int)_extension.MaxPriority);
+        var priority = (NotificationPriority)Math.Clamp((int)n.Priority, 0, (int)ReadMaxPriority());
+
+        // Нулевая или отрицательная длительность: хаб использует значение по умолчанию
+        TimeSpan? duration = n.Duration is { } d && d > TimeSpan.Zero ? d : null;
+
+        // Свой OnClick расширения вызывается под защитой, действие по умолчанию это код приложения
+        Action onClick = n.OnClick is { } custom
+            ? () => RunCallback(custom, "OnClick")
+            : () => OpenExpand();
 
 #if DEBUG
         if (priority != n.Priority)
@@ -94,8 +129,34 @@ public sealed partial class ExtensionHost : IExtensionHost, INotificationSink, I
         {
             Key = Prefix(n.Key),
             Priority = priority,
-            OnClick = n.OnClick ?? (() => OpenExpand())
+            Duration = duration,
+            OnClick = onClick
         });
+    }
+
+    private NotificationPriority ReadMaxPriority()
+    {
+        try
+        {
+            return _extension.MaxPriority;
+        }
+        catch (Exception ex)
+        {
+            App.Instance.ReportError(_extension, "MaxPriority", ex);
+            return NotificationPriority.Normal;
+        }
+    }
+
+    private void RunCallback(Action callback, string where)
+    {
+        try
+        {
+            callback();
+        }
+        catch (Exception ex)
+        {
+            App.Instance.ReportError(_extension, where, ex);
+        }
     }
 
     private void RaiseSafe(Action raise, string where)
@@ -136,7 +197,7 @@ public sealed partial class ExtensionHost : IExtensionHost, INotificationSink, I
 
         if (enabledChanged)
         {
-            _log.Info(_enabled ? "Enabled" : "Disabled");
+            Log.Info(_enabled ? "Enabled" : "Disabled");
             RaiseSafe(() => EnabledChanged?.Invoke(_enabled), "EnabledChanged");
         }
     }

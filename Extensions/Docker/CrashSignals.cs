@@ -65,6 +65,13 @@ internal sealed class CrashSignals(IExtensionHost host)
         }
     }
 
+    /// <summary>Выключение или смена context: счётчик, ожидаемые остановки и показанные сигналы больше не нужны.</summary>
+    public void Clear()
+    {
+        _expected.Clear();
+        Reset();
+    }
+
     /// <summary>Expand открыт: падения увидены. Persistent хост уже снял, убираем остальное и обнуляем счётчик.</summary>
     public void Reset()
     {

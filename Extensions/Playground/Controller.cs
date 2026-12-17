@@ -4,11 +4,10 @@ using Microsoft.UI.Xaml.Media.Imaging;
 namespace DesktopIsland.Extensions.Playground;
 
 /// <summary>Отправка сигналов через ExtensionHost: проверяется реальный путь (клэмп приоритета, префикс Key, OnClick).</summary>
-public sealed class Controller
+public sealed class Controller : ExtensionController
 {
     private const string Glyph = "\uEBE8";
 
-    private INotificationSink? _sink;
     private readonly HashSet<string> _keys = [];
     private bool _failNextExpandView;
     private bool _failNextDockView;
@@ -45,8 +44,6 @@ public sealed class Controller
         AmbientChanged?.Invoke();
     }
 
-    public void Attach(IExtensionHost host) => _sink = host.Notifications;
-
     /// <summary>Создаётся по требованию: BitmapImage можно делать только на UI-потоке после старта приложения.</summary>
     public static ImageSource CreateImage() =>
         new BitmapImage(new Uri("ms-appx:///Assets/Square44x44Logo.scale-200.png"));
@@ -61,7 +58,7 @@ public sealed class Controller
 
     public void Withdraw(string key)
     {
-        _sink?.Withdraw(key);
+        Notifications.Withdraw(key);
         _keys.Remove(key);
     }
 
@@ -74,7 +71,7 @@ public sealed class Controller
     private void Post(DockNotification n)
     {
         _keys.Add(n.Key);
-        _sink?.Post(n);
+        Notifications.Post(n);
     }
 
     private static DockNotification N(

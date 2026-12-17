@@ -43,12 +43,22 @@ internal static class DockerCli
 
     // ───────────── Поиск CLI ─────────────
 
+    private static readonly TimeSpan NotFoundRetry = TimeSpan.FromSeconds(15);
+    private static DateTime _notFoundAt = DateTime.MinValue;
+
     private static string? Locate()
     {
         if (_path is not null && File.Exists(_path))
             return _path;
 
-        return _path = FindInPath() ?? FindInDefaultInstall();
+        // Не найден: поиск (PATH, реестр, проверки файлов на UI-потоке) не чаще раза в NotFoundRetry,
+        // иначе без Docker он повторялся бы на каждом тике опроса
+        if (_path is null && DateTime.UtcNow - _notFoundAt < NotFoundRetry)
+            return null;
+
+        _path = FindInPath() ?? FindInDefaultInstall();
+        _notFoundAt = _path is null ? DateTime.UtcNow : DateTime.MinValue;
+        return _path;
     }
 
     // PATH процесса фиксируется при его старте: если Docker поставили после входа в систему,
@@ -242,7 +252,10 @@ internal static class DockerCli
         }
         catch (Exception ex)
         {
-            log.Warn("docker desktop version failed", ex, throttleKey: "docker-desktop-version");
+            // Проба повторяется раз в минуту: пишем первый сбой и смену результата, а не каждую пробу
+            if (_desktopProbedFor != path || _desktopCli)
+                log.Warn("docker desktop version failed; Docker Desktop control is unavailable", ex);
+
             ok = false;
         }
 

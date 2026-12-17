@@ -142,7 +142,7 @@ public sealed partial class WindowManager
         // Explorer перезапущен: окно уничтожено вместе со старой панелью
         if (_dockWindow is not null && !WindowHelper.IsAlive(_dockWindow.Handle))
         {
-            Log.Warn("Dock window lost (Explorer restart?), recreating", throttleKey: "dock-lost");
+            AppLog.Warn("Dock window lost (Explorer restart?), recreating", throttleKey: "dock-lost");
 
             if (WindowHelper.FindTaskbar() == IntPtr.Zero)
                 return;     // Explorer ещё поднимается: WatchDock повторит
@@ -207,9 +207,9 @@ public sealed partial class WindowManager
         bool placed = _dockWindow.PlaceInTaskbar(show: true);
 
         if (!placed && !_placementFailing)
-            Log.Warn("Dock placement in taskbar failed (taskbar not found or SetWindowPos failed)");
+            AppLog.Warn("Dock placement in taskbar failed (taskbar not found or SetWindowPos failed)");
         else if (placed && _placementFailing)
-            Log.Info("Dock placement recovered");
+            AppLog.Info("Dock placement recovered");
 
         _placementFailing = !placed;
     }

@@ -44,7 +44,7 @@ public sealed partial class GeneralPage : UserControl
         }
         catch (Exception ex)
         {
-            Log.Error("Startup toggle failed", ex);
+            AppLog.Error("Startup toggle failed", ex);
         }
 
         await SafeRefreshAsync();
@@ -58,13 +58,22 @@ public sealed partial class GeneralPage : UserControl
         }
         catch (Exception ex)
         {
-            Log.Error("Startup state refresh failed", ex, throttleKey: "startup-refresh");
+            AppLog.Error("Startup state refresh failed", ex, throttleKey: "startup-refresh");
             Apply(isOn: false, enabled: false, "Couldn't read the startup state");
         }
     }
 
-    private async void OnOpenStartupSettings(object sender, RoutedEventArgs e) =>
-        await Launcher.LaunchUriAsync(new Uri("ms-settings:startupapps"));
+    private async void OnOpenStartupSettings(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            await Launcher.LaunchUriAsync(new Uri("ms-settings:startupapps"));
+        }
+        catch (Exception ex)
+        {
+            AppLog.Warn("Couldn't open Windows startup settings", ex, throttleKey: "open-startup-settings");
+        }
+    }
 
     private void LoadAutoHide()
     {
@@ -77,13 +86,13 @@ public sealed partial class GeneralPage : UserControl
     {
         var startup = App.Instance.Startup;
 
-        if (!startup.IsSupported)
+        if (!StartupService.IsSupported)
         {
             Apply(isOn: false, enabled: false, "Available only in the installed (MSIX) version");
             return;
         }
 
-        switch (await startup.GetStateAsync())
+        switch (await StartupService.GetStateAsync())
         {
             case StartupTaskState.Enabled:
                 Apply(true, true);

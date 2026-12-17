@@ -7,15 +7,14 @@ using Windows.Storage.Streams;
 
 namespace DesktopIsland.Extensions.Music;
 
-public sealed partial class Controller : ObservableBase, IDisposable
+public sealed partial class Controller : ExtensionController
 {
     private bool _active;
-    private ILogger _log = NullLogger.Instance;
-    private IExtensionHost? _host;
     private readonly DispatcherQueue _dispatcherQueue;
-    private readonly DispatcherQueueTimer? _positionTimer;
+    private readonly DispatcherQueueTimer _positionTimer;
     private TrackSignals? _signals;
     private int _mediaVersion;
+    private int _activation;           // номер включения: отличает устаревший InitializeAsync
     private bool _expandActive;        // Expand на экране: только тогда нужна позиция
 
     private GlobalSystemMediaTransportControlsSessionManager? _manager;
@@ -131,14 +130,12 @@ public sealed partial class Controller : ObservableBase, IDisposable
         _positionTimer.Tick += (_, _) => SyncPosition();
     }
 
-    public void Start(IExtensionHost host)
+    protected override void OnAttached()
     {
-        _host = host;
-        _log = host.Log;
-        host.ExpandShowingChanged += SetExpandActive;
-        host.EnabledChanged += OnEnabledChanged;
+        Host.ExpandShowingChanged += SetExpandActive;
+        Host.EnabledChanged += OnEnabledChanged;
 
-        if (host.IsEnabled)
+        if (Host.IsEnabled)
             Activate();
     }
 
@@ -154,8 +151,8 @@ public sealed partial class Controller : ObservableBase, IDisposable
         _active = true;
 
         // Заново: базовая линия сбрасывается, после включения сигнал о текущем треке не нужен
-        _signals = new TrackSignals(_host!);
-        _ = InitializeAsync();
+        _signals = new TrackSignals(Host);
+        _ = InitializeAsync(++_activation);
     }
 
     private void Deactivate()
@@ -163,7 +160,8 @@ public sealed partial class Controller : ObservableBase, IDisposable
         if (!_active) return;
         _active = false;
 
-        _positionTimer?.Stop();
+        _activation++;      // незавершённый InitializeAsync устарел
+        _positionTimer.Stop();
 
         if (_manager is not null)
         {
@@ -177,7 +175,7 @@ public sealed partial class Controller : ObservableBase, IDisposable
         ClearState();
     }
 
-    private async Task InitializeAsync()
+    private async Task InitializeAsync(int activation)
     {
         try
         {
@@ -186,18 +184,24 @@ public sealed partial class Controller : ObservableBase, IDisposable
             if (!_active)               // выключили, пока ждали
                 return;
 
+            if (activation != _activation)
+                return;                 // выключили и снова включили, пока ждали
+
             _manager = manager;
             _manager.CurrentSessionChanged += OnCurrentSessionChanged;
             _manager.SessionsChanged += OnSessionsChanged;
 
             await RefreshSessionAsync();
 
-            if (_active)
+            if (_active && activation == _activation)
                 _signals?.MarkBaselineReady();
         }
         catch (Exception ex)
         {
-            _log.Error("Music init failed", ex);
+            if (activation != _activation)
+                return;
+
+            Log.Error("Music init failed", ex);
             IsAvailable = false;
             Title = "Music unavailable";
         }
@@ -244,18 +248,14 @@ public sealed partial class Controller : ObservableBase, IDisposable
         GlobalSystemMediaTransportControlsSessionManager sender,
         CurrentSessionChangedEventArgs args)
     {
-        _dispatcherQueue.TryEnqueue(
-            () => _ = RefreshSessionAsync()
-        );
+        Post(() => _ = RunGuardedAsync(RefreshSessionAsync));
     }
 
     private void OnSessionsChanged(
         GlobalSystemMediaTransportControlsSessionManager sender,
         SessionsChangedEventArgs args)
     {
-        _dispatcherQueue.TryEnqueue(
-            () => _ = RefreshSessionAsync()
-        );
+        Post(() => _ = RunGuardedAsync(RefreshSessionAsync));
     }
 
     private async Task RefreshSessionAsync()
@@ -300,23 +300,21 @@ public sealed partial class Controller : ObservableBase, IDisposable
         GlobalSystemMediaTransportControlsSession sender,
         MediaPropertiesChangedEventArgs args)
     {
-        _dispatcherQueue.TryEnqueue(
-            () => _ = RefreshMediaPropertiesAsync()
-        );
+        Post(() => _ = RunGuardedAsync(RefreshMediaPropertiesAsync));
     }
 
     private void OnPlaybackInfoChanged(
         GlobalSystemMediaTransportControlsSession sender,
         PlaybackInfoChangedEventArgs args)
     {
-        _dispatcherQueue.TryEnqueue(UpdatePlaybackInfo);
+        Post(UpdatePlaybackInfo);
     }
 
     private void OnTimelinePropertiesChanged(
         GlobalSystemMediaTransportControlsSession sender,
         TimelinePropertiesChangedEventArgs args)
     {
-        _dispatcherQueue.TryEnqueue(UpdateTimeline);
+        Post(UpdateTimeline);
     }
 
 
@@ -384,7 +382,7 @@ public sealed partial class Controller : ObservableBase, IDisposable
         }
         catch (Exception ex)
         {
-            _log.Warn("Music properties failed", ex, throttleKey: "music-props");
+            Log.Warn("Music properties failed", ex, throttleKey: "music-props");
             if (Stale()) return;
             Cover = null;
             Done();
@@ -450,6 +448,38 @@ public sealed partial class Controller : ObservableBase, IDisposable
         SyncPosition();
     }
 
+    /// <summary>
+    /// Колбэки WinRT приходят не на UI-потоке. Исключение в диспетчере без обработчика роняет приложение,
+    /// а сессия могла закрыться между событием и вызовом, поэтому ошибки пишутся в лог расширения.
+    /// </summary>
+    private void Post(Action action) =>
+        _dispatcherQueue.TryEnqueue(() =>
+        {
+            if (!_active)
+                return;
+
+            try
+            {
+                action();
+            }
+            catch (Exception ex)
+            {
+                Log.Warn("Music update failed", ex, throttleKey: "music-update");
+            }
+        });
+
+    private async Task RunGuardedAsync(Func<Task> work)
+    {
+        try
+        {
+            await work();
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("Music update failed", ex, throttleKey: "music-update");
+        }
+    }
+
     // Исключения SendAsync глотает сам, поэтому fire-and-forget безопасен
     public void Previous() => _ = SendAsync(s => s.TrySkipPreviousAsync());
 
@@ -472,7 +502,7 @@ public sealed partial class Controller : ObservableBase, IDisposable
         }
         catch (Exception ex)
         {
-            _log.Warn("Music command failed", ex, throttleKey: "music-command");
+            Log.Warn("Music command failed", ex, throttleKey: "music-command");
         }
     }
 
@@ -498,10 +528,14 @@ public sealed partial class Controller : ObservableBase, IDisposable
         Duration = TimeSpan.Zero;
     }
 
-    public void Dispose()
+    protected override void OnDispose()
     {
-        _host?.ExpandShowingChanged -= SetExpandActive;
-        _host?.EnabledChanged -= OnEnabledChanged;
+        if (IsAttached)
+        {
+            Host.ExpandShowingChanged -= SetExpandActive;
+            Host.EnabledChanged -= OnEnabledChanged;
+        }
+
         Deactivate();
     }
 }

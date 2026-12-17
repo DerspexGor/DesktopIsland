@@ -23,17 +23,30 @@ public sealed partial class ProjectItem(string name, bool isCompose) : Observabl
 
     public bool IsIdle => !IsBusy;
 
-    public bool AllRunning => Containers.Count > 0 && Containers.All(c => c.IsRunning);
-    public string Summary => $"{Containers.Count(c => c.IsRunning)}/{Containers.Count}";
+    public bool AllRunning { get; private set; }
+    public string Summary { get; private set; } = "0/0";
     public string GroupGlyph => AllRunning ? "\uE71A" : "\uE768";
     public string GroupTooltip => AllRunning ? "Stop all" : "Start all";
 
-    /// <summary>Контейнеры поменялись: обновить производные свойства.</summary>
+    /// <summary>Контейнеры поменялись: пересчитать производные свойства, уведомляя только об изменившихся.</summary>
     public void NotifyChanged()
     {
-        OnPropertyChanged(nameof(Summary));
-        OnPropertyChanged(nameof(AllRunning));
-        OnPropertyChanged(nameof(GroupGlyph));
-        OnPropertyChanged(nameof(GroupTooltip));
+        int running = Containers.Count(c => c.IsRunning);
+        bool allRunning = Containers.Count > 0 && running == Containers.Count;
+        string summary = $"{running}/{Containers.Count}";
+
+        if (summary != Summary)
+        {
+            Summary = summary;
+            OnPropertyChanged(nameof(Summary));
+        }
+
+        if (allRunning != AllRunning)
+        {
+            AllRunning = allRunning;
+            OnPropertyChanged(nameof(AllRunning));
+            OnPropertyChanged(nameof(GroupGlyph));
+            OnPropertyChanged(nameof(GroupTooltip));
+        }
     }
 }

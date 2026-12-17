@@ -18,6 +18,7 @@ public sealed partial class DockWindow : Window
     private Storyboard? _hoverStoryboard;
     private readonly Dictionary<IExtension, FrameworkElement> _dockViews = [];
     private bool _compact;
+    private bool _detached;
 
     public IntPtr Handle { get; }
 
@@ -38,12 +39,7 @@ public sealed partial class DockWindow : Window
         App.Instance.Settings.Changed += ApplyAmbient;
         _hub.Changed += OnSignalsChanged;
 
-        Closed += (_, _) =>
-        {
-            _hub.Changed -= OnSignalsChanged;
-            App.Instance.Ambient.Changed -= ApplyAmbient;
-            DockRoot.SizeChanged -= OnDockSizeChanged;
-        };
+        Closed += (_, _) => Detach();
 
         SystemBackdrop = new TransparentTintBackdrop();
 
@@ -302,16 +298,26 @@ public sealed partial class DockWindow : Window
     /// </summary>
     public void Retire()
     {
+        Detach();
+
+        DockContent.Content = null;
+        _dockViews.Clear();
+    }
+
+    /// <summary>Отписка от всех внешних событий. Идемпотентна: вызывается из Closed и Retire.</summary>
+    private void Detach()
+    {
+        if (_detached)
+            return;
+
+        _detached = true;
+
         _hub.Changed -= OnSignalsChanged;
         App.Instance.Settings.Changed -= ApplyAmbient;
         App.Instance.Ambient.Changed -= ApplyAmbient;
-
         DockRoot.SizeChanged -= OnDockSizeChanged;
 
         if (DockContent.Content is FrameworkElement current)
             current.Loaded -= OnDockContentLoaded;
-
-        DockContent.Content = null;
-        _dockViews.Clear();
     }
 }

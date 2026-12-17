@@ -39,7 +39,8 @@ public sealed partial class DockerClient : IDisposable
             direct = false;
 #endif
 
-        var handler = new SocketsHttpHandler();
+        // Статистика идёт параллельно по каждому контейнеру: без лимита это N одновременных соединений
+        var handler = new SocketsHttpHandler { MaxConnectionsPerServer = 8 };
 
         if (direct)
         {

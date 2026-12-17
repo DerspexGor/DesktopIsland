@@ -8,9 +8,9 @@ public sealed class StartupService
     private const string TaskId = "DesktopIslandStartup";
 
     // В Unpackaged-профиле идентичности пакета нет, StartupTask недоступен
-    public bool IsSupported { get; } = HasPackageIdentity();
+    public static bool IsSupported => Common.AppInfo.IsPackaged;
 
-    public async Task<StartupTaskState> GetStateAsync() =>
+    public static async Task<StartupTaskState> GetStateAsync() =>
         IsSupported ? (await StartupTask.GetAsync(TaskId)).State : StartupTaskState.Disabled;
 
     public static async Task SetAsync(bool enable)
@@ -21,11 +21,5 @@ public sealed class StartupService
             await task.RequestEnableAsync();
         else
             task.Disable();
-    }
-
-    private static bool HasPackageIdentity()
-    {
-        try { _ = Package.Current.Id; return true; }
-        catch { return false; }
     }
 }
