@@ -1,44 +1,47 @@
 ﻿using DesktopIsland.Services;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using System.Diagnostics;
 
 namespace DesktopIsland.UI;
+
+/// <summary>Строка списка логов: приложение или расширение. Exists проверяется при создании страницы.</summary>
+public sealed record LogEntry(string Title, string FilePath, bool Exists)
+{
+    public string FileName => Path.GetFileName(FilePath);
+
+    public static LogEntry Create(string title, string filePath) =>
+        new(title, filePath, File.Exists(filePath));
+}
 
 public sealed partial class AboutPage : UserControl
 {
     public string Version { get; } = $"Version {AppInfo.Version.ToString(3)}";
     public string LogPath { get; } = AppLog.LogDirectory;
 
+    /// <summary>Лог приложения и по одному логу на каждое созданное расширение (включая выключенные и упавшие).</summary>
+    public IReadOnlyList<LogEntry> Logs { get; } = BuildLogs();
+
     public AboutPage() => InitializeComponent();
 
-    private void OnOpenLog(object sender, RoutedEventArgs e) =>
-        Launch("notepad.exe", $"\"{AppLog.AppLogPath}\"", requireFile: true);
+    private static List<LogEntry> BuildLogs()
+    {
+        var logs = new List<LogEntry> { LogEntry.Create("Application", AppLog.AppLogPath) };
+
+        foreach (var extension in App.Instance.Extensions)
+            logs.Add(LogEntry.Create(extension.Name, AppLog.PathFor(extension.Id)));
+
+        return logs;
+    }
+
+    private void OnOpenLog(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: LogEntry entry })
+            LogsError.IsOpen = !LogLauncher.Open(entry.FilePath);
+    }
 
     private void OnShowInFolder(object sender, RoutedEventArgs e)
     {
-        string args = File.Exists(AppLog.AppLogPath)
-            ? $"/select,\"{AppLog.AppLogPath}\""
-            : $"\"{AppLog.LogDirectory}\"";
-
-        Launch("explorer.exe", args);
-    }
-
-    private void Launch(string exe, string args, bool requireFile = false)
-    {
-        LogsError.IsOpen = false;
-
-        try
-        {
-            if (requireFile && !File.Exists(AppLog.AppLogPath))
-                throw new FileNotFoundException("Log file doesn't exist yet", AppLog.AppLogPath);
-
-            Process.Start(new ProcessStartInfo(exe, args) { UseShellExecute = true });
-        }
-        catch (Exception ex)
-        {
-            AppLog.Warn($"Couldn't launch {exe} for the log", ex, throttleKey: "open-log");
-            LogsError.IsOpen = true;
-        }
+        if (sender is FrameworkElement { DataContext: LogEntry entry })
+            LogsError.IsOpen = !LogLauncher.ShowInFolder(entry.FilePath);
     }
 }

@@ -1,9 +1,7 @@
-﻿
-using DesktopIsland.Services;
+﻿using DesktopIsland.Services;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
-using Microsoft.UI.Xaml.Media;
 using System.Collections.ObjectModel;
 
 namespace DesktopIsland.UI;
@@ -204,5 +202,19 @@ public sealed partial class ExtensionsPage : UserControl
     {
         App.Instance.Settings.Update(a =>
             change(a.Extensions.First(s => s.Id == row.Extension.Id)));
+    }
+
+    // ───────────── Logs ─────────────
+
+    private void OnOpenLog(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: ExtensionRow row })
+            LogError.IsOpen = !LogLauncher.Open(row.LogPath);
+    }
+
+    private void OnShowLogInFolder(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: ExtensionRow row })
+            LogError.IsOpen = !LogLauncher.ShowInFolder(row.LogPath);
     }
 }

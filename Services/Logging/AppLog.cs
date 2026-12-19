@@ -20,6 +20,11 @@ public static class AppLog
     public static string LogDirectory => AppPaths.LogDirectory;
     public static string AppLogPath => Path.Combine(AppPaths.LogDirectory, AppLogName);
 
+    /// <summary>Путь к логу расширения. Файл появляется при первой записи, поэтому может не существовать.</summary>
+    public static string PathFor(string id) => Path.Combine(AppPaths.LogDirectory, ExtensionFileName(id));
+
+    private static string ExtensionFileName(string id) => $"ext-{id}.log";
+
     public static void Info(string message) => Main.Info(message);
 
     public static void Warn(string message, Exception? ex = null, string? throttleKey = null) =>
@@ -34,7 +39,7 @@ public static class AppLog
     /// </summary>
     public static ILogger For(string id) =>
         ExtensionFiles.GetOrAdd(id, static id => new LogFile(
-            $"ext-{id}.log",
+            ExtensionFileName(id),
             static () => $"===== session, DesktopIsland {AppInfo.Version} ====="));
 
     public static void SessionStart()

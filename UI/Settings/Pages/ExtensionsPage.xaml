@@ -6,33 +6,33 @@
     Loaded="OnLoaded"
     Unloaded="OnUnloaded">
 
-	<UserControl.Resources>
-		<Style x:Key="GripDot" TargetType="Ellipse">
-			<Setter Property="Width" Value="3" />
-			<Setter Property="Height" Value="3" />
-			<Setter Property="Margin" Value="1.5" />
-			<Setter Property="IsHitTestVisible" Value="False" />
-			<Setter
+    <UserControl.Resources>
+        <Style x:Key="GripDot" TargetType="Ellipse">
+            <Setter Property="Width" Value="3" />
+            <Setter Property="Height" Value="3" />
+            <Setter Property="Margin" Value="1.5" />
+            <Setter Property="IsHitTestVisible" Value="False" />
+            <Setter
                 Property="Fill"
                 Value="{ThemeResource TextFillColorSecondaryBrush}" />
-		</Style>
-	</UserControl.Resources>
+        </Style>
+    </UserControl.Resources>
 
-	<StackPanel Spacing="16">
+    <StackPanel Spacing="16">
 
-		<StackPanel Spacing="2">
-			<TextBlock
+        <StackPanel Spacing="2">
+            <TextBlock
                 Text="Extensions"
                 FontSize="26"
                 FontWeight="SemiBold" />
 
-			<TextBlock
+            <TextBlock
                 Text="Drag to change priority. The first enabled extension that has something to show appears in the Dock."
                 Style="{StaticResource SecondaryCaptionStyle}"
                 TextWrapping="Wrap" />
-		</StackPanel>
+        </StackPanel>
 
-		<InfoBar
+        <InfoBar
             x:Name="SaveError"
             Severity="Error"
             IsClosable="True"
@@ -40,7 +40,14 @@
             Title="Couldn't save settings"
             Message="Changes are applied, but will be lost after restart." />
 
-		<ListView
+        <InfoBar
+            x:Name="LogError"
+            Severity="Warning"
+            IsClosable="True"
+            IsOpen="False"
+            Title="Couldn't open the log" />
+
+        <ListView
             x:Name="RowsList"
             ItemsSource="{x:Bind Rows}"
             SelectionMode="None"
@@ -51,51 +58,51 @@
             DragItemsStarting="OnDragItemsStarting"
             DragItemsCompleted="OnDragItemsCompleted">
 
-			<ListView.Resources>
-				<!-- Убираем стандартную подсветку ListViewItem -->
-				<SolidColorBrush x:Key="ListViewItemBackground" Color="Transparent" />
-				<SolidColorBrush x:Key="ListViewItemBackgroundPointerOver" Color="Transparent" />
-				<SolidColorBrush x:Key="ListViewItemBackgroundPressed" Color="Transparent" />
-				<SolidColorBrush x:Key="ListViewItemBackgroundSelected" Color="Transparent" />
-				<SolidColorBrush x:Key="ListViewItemBackgroundSelectedPointerOver" Color="Transparent" />
-				<SolidColorBrush x:Key="ListViewItemBackgroundSelectedPressed" Color="Transparent" />
-				<SolidColorBrush x:Key="ListViewItemBackgroundDisabled" Color="Transparent" />
+            <ListView.Resources>
+                <!-- Убираем стандартную подсветку ListViewItem -->
+                <SolidColorBrush x:Key="ListViewItemBackground" Color="Transparent" />
+                <SolidColorBrush x:Key="ListViewItemBackgroundPointerOver" Color="Transparent" />
+                <SolidColorBrush x:Key="ListViewItemBackgroundPressed" Color="Transparent" />
+                <SolidColorBrush x:Key="ListViewItemBackgroundSelected" Color="Transparent" />
+                <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPointerOver" Color="Transparent" />
+                <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPressed" Color="Transparent" />
+                <SolidColorBrush x:Key="ListViewItemBackgroundDisabled" Color="Transparent" />
 
-				<!-- Прозрачное место исходной строки во время перетаскивания -->
-				<SolidColorBrush x:Key="ListViewItemPlaceholderBackground" Color="Transparent" />
-			</ListView.Resources>
+                <!-- Прозрачное место исходной строки во время перетаскивания -->
+                <SolidColorBrush x:Key="ListViewItemPlaceholderBackground" Color="Transparent" />
+            </ListView.Resources>
 
-			<ListView.ItemContainerStyle>
-				<Style
+            <ListView.ItemContainerStyle>
+                <Style
                     TargetType="ListViewItem"
                     BasedOn="{StaticResource DefaultListViewItemStyle}">
 
-					<Setter Property="Padding" Value="0" />
-					<Setter Property="Margin" Value="0,0,0,8" />
-					<Setter Property="MinHeight" Value="0" />
-					<Setter Property="HorizontalContentAlignment" Value="Stretch" />
-					<Setter Property="UseSystemFocusVisuals" Value="False" />
-				</Style>
-			</ListView.ItemContainerStyle>
+                    <Setter Property="Padding" Value="0" />
+                    <Setter Property="Margin" Value="0,0,0,8" />
+                    <Setter Property="MinHeight" Value="0" />
+                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                    <Setter Property="UseSystemFocusVisuals" Value="False" />
+                </Style>
+            </ListView.ItemContainerStyle>
 
-			<ListView.ItemTemplate>
-				<DataTemplate x:DataType="local:ExtensionRow">
+            <ListView.ItemTemplate>
+                <DataTemplate x:DataType="local:ExtensionRow">
 
-					<Border
+                    <Border
                         Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                         BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                         BorderThickness="1"
                         CornerRadius="{StaticResource ControlCornerRadius}">
 
-						<Grid RowSpacing="0">
+                        <Grid RowSpacing="0">
 
-							<Grid.RowDefinitions>
-								<RowDefinition Height="Auto" />
-								<RowDefinition Height="Auto" />
-							</Grid.RowDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
 
-							<!-- Header -->
-							<Grid
+                            <!-- Header -->
+                            <Grid
                                 Grid.Row="0"
                                 Padding="12,10"
                                 ColumnSpacing="12"
@@ -103,15 +110,15 @@
                                 Background="Transparent"
                                 Tapped="OnHeaderTapped">
 
-								<Grid.ColumnDefinitions>
-									<ColumnDefinition Width="Auto" />
-									<ColumnDefinition Width="Auto" />
-									<ColumnDefinition Width="*" />
-									<ColumnDefinition Width="Auto" />
-									<ColumnDefinition Width="Auto" />
-								</Grid.ColumnDefinitions>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
 
-								<!-- Enabled -->
+                                <!-- Enabled -->
                                 <ToggleSwitch
                                     Grid.Column="0"
                                     MinWidth="0"
@@ -123,14 +130,14 @@
                                     Toggled="OnEnabledToggled" />
 
                                 <!-- Extension icon -->
-								<FontIcon
+                                <FontIcon
                                     Grid.Column="1"
                                     Glyph="{x:Bind Icon}"
                                     FontSize="20"
                                     VerticalAlignment="Center"
                                     Opacity="{x:Bind NameOpacity, Mode=OneWay}" />
 
-								<!-- Name and Dock badge -->
+                                <!-- Name and Dock badge -->
                                 <StackPanel
                                     Grid.Column="2"
                                     Orientation="Horizontal"
@@ -195,7 +202,7 @@
                                 </StackPanel>
 
                                 <!-- Expand indicator -->
-								<FontIcon
+                                <FontIcon
                                     Grid.Column="3"
                                     Glyph="{x:Bind ExpandGlyph, Mode=OneWay}"
                                     FontSize="12"
@@ -203,8 +210,8 @@
                                     IsHitTestVisible="False"
                                     Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
 
-								<!-- Drag handle -->
-								<Grid
+                                <!-- Drag handle -->
+                                <Grid
                                     Grid.Column="4"
                                     Tag="grip"
                                     Background="Transparent"
@@ -213,90 +220,90 @@
                                     VerticalAlignment="Center"
                                     HorizontalAlignment="Center">
 
-									<ToolTipService.ToolTip>
-										<ToolTip Content="Drag to reorder" />
-									</ToolTipService.ToolTip>
+                                    <ToolTipService.ToolTip>
+                                        <ToolTip Content="Drag to reorder" />
+                                    </ToolTipService.ToolTip>
 
-									<Grid
+                                    <Grid
                                         HorizontalAlignment="Center"
                                         VerticalAlignment="Center">
 
-										<Grid.ColumnDefinitions>
-											<ColumnDefinition Width="Auto" />
-											<ColumnDefinition Width="Auto" />
-										</Grid.ColumnDefinitions>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
 
-										<Grid.RowDefinitions>
-											<RowDefinition Height="Auto" />
-											<RowDefinition Height="Auto" />
-											<RowDefinition Height="Auto" />
-										</Grid.RowDefinitions>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
 
-										<Ellipse
+                                        <Ellipse
                                             Style="{StaticResource GripDot}"
                                             Grid.Row="0"
                                             Grid.Column="0" />
 
-										<Ellipse
+                                        <Ellipse
                                             Style="{StaticResource GripDot}"
                                             Grid.Row="0"
                                             Grid.Column="1" />
 
-										<Ellipse
+                                        <Ellipse
                                             Style="{StaticResource GripDot}"
                                             Grid.Row="1"
                                             Grid.Column="0" />
 
-										<Ellipse
+                                        <Ellipse
                                             Style="{StaticResource GripDot}"
                                             Grid.Row="1"
                                             Grid.Column="1" />
 
-										<Ellipse
+                                        <Ellipse
                                             Style="{StaticResource GripDot}"
                                             Grid.Row="2"
                                             Grid.Column="0" />
 
-										<Ellipse
+                                        <Ellipse
                                             Style="{StaticResource GripDot}"
                                             Grid.Row="2"
                                             Grid.Column="1" />
 
-									</Grid>
-								</Grid>
+                                    </Grid>
+                                </Grid>
 
-							</Grid>
+                            </Grid>
 
-							<!-- Expandable settings -->
-							<Border
+                            <!-- Expandable settings -->
+                            <Border
                                 Grid.Row="1"
                                 Padding="16,12"
                                 Visibility="{x:Bind ContentVisibility, Mode=OneWay}"
                                 BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                                 BorderThickness="0,1,0,0">
 
-								<StackPanel Spacing="12">
+                                <StackPanel Spacing="12">
 
-									<Grid ColumnSpacing="16">
-										<Grid.ColumnDefinitions>
-											<ColumnDefinition Width="*" />
-											<ColumnDefinition Width="Auto" />
-										</Grid.ColumnDefinitions>
+                                    <Grid ColumnSpacing="16">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
 
-										<StackPanel
+                                        <StackPanel
                                             Spacing="2"
                                             VerticalAlignment="Center">
 
-											<TextBlock Text="Signals" />
+                                            <TextBlock Text="Signals" />
 
-											<TextBlock
+                                            <TextBlock
                                                 Text="Show notifications from this extension in the Dock"
                                                 Style="{StaticResource SecondaryCaptionStyle}"
                                                 TextWrapping="Wrap" />
 
-										</StackPanel>
+                                        </StackPanel>
 
-										<ToggleSwitch
+                                        <ToggleSwitch
                                             Grid.Column="1"
                                             MinWidth="0"
                                             OnContent=""
@@ -306,16 +313,54 @@
                                             IsEnabled="{x:Bind Enabled, Mode=OneWay}"
                                             Toggled="OnSignalsToggled" />
 
-									</Grid>
+                                    </Grid>
 
-								</StackPanel>
-							</Border>
+                                    <!-- Log -->
+                                    <Grid ColumnSpacing="16">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
 
-						</Grid>
-					</Border>
+                                        <StackPanel
+                                            Spacing="2"
+                                            VerticalAlignment="Center">
 
-				</DataTemplate>
-			</ListView.ItemTemplate>
-		</ListView>
-	</StackPanel>
+                                            <TextBlock Text="Log" />
+
+                                            <TextBlock
+                                                Text="{x:Bind LogFileName}"
+                                                Style="{StaticResource SecondaryCaptionStyle}"
+                                                TextWrapping="Wrap" />
+
+                                        </StackPanel>
+
+                                        <StackPanel
+                                            Grid.Column="1"
+                                            Orientation="Horizontal"
+                                            Spacing="8"
+                                            VerticalAlignment="Center">
+
+                                            <Button
+                                                Content="Open log"
+                                                IsEnabled="{x:Bind HasLog, Mode=OneWay}"
+                                                Click="OnOpenLog" />
+
+                                            <Button
+                                                Content="Show in folder"
+                                                Click="OnShowLogInFolder" />
+
+                                        </StackPanel>
+                                    </Grid>
+
+                                </StackPanel>
+                            </Border>
+
+                        </Grid>
+                    </Border>
+
+                </DataTemplate>
+            </ListView.ItemTemplate>
+        </ListView>
+    </StackPanel>
 </UserControl>

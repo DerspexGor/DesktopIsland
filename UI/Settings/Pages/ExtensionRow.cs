@@ -1,4 +1,5 @@
 ﻿using DesktopIsland.Extensions;
+using DesktopIsland.Services;
 using Microsoft.UI.Xaml;
 
 namespace DesktopIsland.UI;
@@ -50,6 +51,10 @@ public sealed partial class ExtensionRow(IExtension extension) : ObservableBase
         {
             if (SetProperty(ref _isExpanded, value))
             {
+                // Файл лога появляется при первой записи: наличие проверяем при раскрытии строки
+                if (value)
+                    RefreshLog();
+
                 OnPropertyChanged(nameof(ContentVisibility));
                 OnPropertyChanged(nameof(ExpandGlyph));
             }
@@ -79,6 +84,20 @@ public sealed partial class ExtensionRow(IExtension extension) : ObservableBase
 
     public string Icon => Extension.Icon;
 
+    /// <summary>Путь к ext-{id}.log. Файл может ещё не существовать.</summary>
+    public string LogPath { get; } = AppLog.PathFor(extension.Id);
+
+    public string LogFileName => Path.GetFileName(LogPath);
+
+    private bool _hasLog;
+
+    /// <summary>Файл лога существует: «Open log» доступна.</summary>
+    public bool HasLog
+    {
+        get => _hasLog;
+        private set => SetProperty(ref _hasLog, value);
+    }
+
     public double NameOpacity => Enabled && !IsFailed ? 1 : 0.5;
 
     public Visibility ContentVisibility =>
@@ -94,4 +113,6 @@ public sealed partial class ExtensionRow(IExtension extension) : ObservableBase
         IsAmbient = isAmbient;
         IsFailed = failed;
     }
+
+    private void RefreshLog() => HasLog = File.Exists(LogPath);
 }

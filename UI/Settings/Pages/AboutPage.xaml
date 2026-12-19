@@ -2,7 +2,8 @@
     x:Class="DesktopIsland.UI.AboutPage"
     xmlns:common="using:DesktopIsland.Common"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:DesktopIsland.UI">
 
     <StackPanel Spacing="16">
         <TextBlock Text="About" FontSize="26" FontWeight="SemiBold" />
@@ -44,7 +45,7 @@
                 </StackPanel>
             </Grid>
         </Border>
-        
+
         <Border
             Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
             BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
@@ -64,10 +65,47 @@
                         IsTextSelectionEnabled="True" />
                 </StackPanel>
 
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                    <Button Content="Open log" Click="OnOpenLog" />
-                    <Button Content="Show in folder" Click="OnShowInFolder" />
-                </StackPanel>
+                <ItemsControl ItemsSource="{x:Bind Logs}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Spacing="8" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="local:LogEntry">
+                            <Grid ColumnSpacing="16">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+
+                                <StackPanel Spacing="2" VerticalAlignment="Center">
+                                    <TextBlock Text="{x:Bind Title}" />
+                                    <TextBlock
+                                        Text="{x:Bind FileName}"
+                                        Style="{StaticResource SecondaryCaptionStyle}"
+                                        TextWrapping="Wrap" />
+                                </StackPanel>
+
+                                <StackPanel
+                                    Grid.Column="1"
+                                    Orientation="Horizontal"
+                                    Spacing="8"
+                                    VerticalAlignment="Center">
+
+                                    <Button
+                                        Content="Open log"
+                                        IsEnabled="{x:Bind Exists}"
+                                        Click="OnOpenLog" />
+                                    <Button
+                                        Content="Show in folder"
+                                        Click="OnShowInFolder" />
+                                </StackPanel>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
 
                 <InfoBar
                     x:Name="LogsError"
