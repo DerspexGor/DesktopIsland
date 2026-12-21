@@ -8,8 +8,6 @@ namespace DesktopIsland;
 public partial class App : Application
 {
     private DispatcherQueue _ui = null!;
-    private readonly HashSet<IExtension> _failed = [];
-    private readonly Dictionary<IExtension, ExtensionHost> _hosts = [];
 
     public static App Instance { get; private set; } = null!;
     public StartupService Startup { get; } = new();
@@ -17,16 +15,12 @@ public partial class App : Application
     /// <summary>Все созданные расширения (включая отключённые и упавшие). Заполняется в OnLaunched.</summary>
     public IReadOnlyList<IExtension> Extensions { get; private set; } = [];
 
+    public ExtensionRuntime Runtime { get; private set; } = null!;
     public SettingsService Settings { get; private set; } = null!;
     public AmbientService Ambient { get; private set; } = null!;
     public NotificationHub Notifications { get; private set; } = null!;
     public WindowManager WindowManager { get; private set; } = null!;
     public TrayIconService TrayIcon { get; private set; } = null!;
-
-    /// <summary>Набор упавших расширений изменился: Expand и Settings обновляют свои списки.</summary>
-    public event Action? FailedChanged;
-
-    public bool IsFailed(IExtension extension) => _failed.Contains(extension);
 
     public IExtension? AmbientExtension => Ambient.Current;
 
@@ -35,7 +29,7 @@ public partial class App : Application
         (IExtension[])
         [
             .. Extensions
-            .Where(e => !_failed.Contains(e) && Settings.For(e.Id).Enabled)
+            .Where(e => !Runtime.IsFailed(e) && Settings.For(e.Id).Enabled)
             .OrderBy(e => Settings.Current.Extensions.FindIndex(s => s.Id == e.Id))
         ];
 
@@ -54,21 +48,22 @@ public partial class App : Application
         // Конструкторы расширений уже под защитой обработчиков сбоев и защитой реестра
         Extensions = ExtensionRegistry.GetAll();
 
+        Runtime = new ExtensionRuntime();   // до Ambient: AmbientService может сообщить о сбое уже в конструкторе
         Settings = new SettingsService(Extensions.Select(e => e.Id));   // до хаба и расширений
-        Ambient = new AmbientService(Extensions, Settings, () => ActiveExtensions);   // до расширений: ловит их события
+        Ambient = new AmbientService(Extensions, Settings, Runtime, () => ActiveExtensions);   // до расширений: ловит их события
         Notifications = new NotificationHub();   // на UI-потоке
         WindowManager = new WindowManager();
 
         foreach (var extension in Extensions)
         {
             // Признано упавшим ещё до хоста (например, HasAmbient бросил в AmbientService)
-            if (_failed.Contains(extension))
+            if (Runtime.IsFailed(extension))
                 continue;
 
             try
             {
                 var host = new ExtensionHost(extension, Notifications, WindowManager, Settings, Ambient);
-                _hosts[extension] = host;
+                Runtime.AddHost(extension, host);
 
                 extension.Initialize(host);
                 host.Log.Info($"Initialized (enabled: {Settings.For(extension.Id).Enabled})");
@@ -83,76 +78,13 @@ public partial class App : Application
         TrayIcon = new TrayIconService();
     }
 
-    /// <summary>
-    /// Ошибка расширения, после которой оно продолжает работать (заглушка вместо вида, сбой колбэка).
-    /// Полный стек в ext-{id}.log, в общий лог короткая запись со ссылкой на него.
-    /// </summary>
-    public void ReportError(IExtension extension, string where, Exception ex)
-    {
-        string id = extension.Id;
+    /// <summary>Ошибка расширения, после которой оно продолжает работать (заглушка вместо вида, сбой колбэка). Только лог.</summary>
+    public void ReportError(IExtension extension, string where, Exception ex) =>
+        Runtime.ReportError(extension, where, ex);
 
-        if (_hosts.TryGetValue(extension, out var host))
-        {
-            host.Log.Error($"Failed in {where}", ex, throttleKey: where);
-            AppLog.Warn(
-                $"Extension '{id}' failed in {where}. Details are in ext-{id}.log.",
-                throttleKey: $"ext-error:{id}:{where}");
-        }
-        else
-        {
-            // Хоста ещё нет, логгера расширения тоже: полный стек идёт в общий лог
-            AppLog.Error($"Extension '{id}' failed in {where}", ex, throttleKey: $"ext-error:{id}:{where}");
-        }
-    }
-
-    /// <summary>
-    /// Расширение сломалось: пишем в лог и исключаем до перезапуска. Карантин: хост перестаёт принимать
-    /// сигналы и события, само расширение освобождается (контроллеры при этом останавливают опросы и таймеры).
-    /// </summary>
-    public void MarkFailed(IExtension extension, string where, Exception ex)
-    {
-        string id = extension.Id;
-        _hosts.TryGetValue(extension, out var host);
-
-        if (!_failed.Add(extension))
-        {
-            // Повторный сбой уже исключённого: стек уже в логе
-            string message = $"Failed again in {where}: {ex.GetType().Name}: {ex.Message}";
-
-            if (host is not null)
-                host.Log.Warn(message, throttleKey: $"failed-again:{where}");
-            else
-                AppLog.Warn($"Extension '{id}': {message}", throttleKey: $"failed-again:{id}:{where}");
-
-            return;
-        }
-
-        if (host is not null)
-        {
-            host.Log.Error($"Failed in {where}; excluded until restart", ex);
-            AppLog.Error($"Extension '{id}' failed in {where}; excluded until restart. Details are in ext-{id}.log.");
-        }
-        else
-        {
-            AppLog.Error($"Extension '{id}' failed in {where}; excluded until restart", ex);
-        }
-
-        // Освобождаем после выхода из текущего стека: сбой мог произойти внутри самого расширения
-        _ui.TryEnqueue(() => Quarantine(extension));
-
-        FailedChanged?.Invoke();
-        Ambient?.Refresh();
-    }
-
-    private void Quarantine(IExtension extension)
-    {
-        string id = extension.Id;
-
-        Guard($"Extension '{id}' Dispose", () => (extension as IDisposable)?.Dispose());
-
-        if (_hosts.TryGetValue(extension, out var host))
-            Guard($"Extension '{id}' host quarantine", host.Quarantine);
-    }
+    /// <summary>Расширение сломалось: учёт, лог, карантин и уведомление подписчиков делает ExtensionRuntime.</summary>
+    public void MarkFailed(IExtension extension, string where, Exception ex) =>
+        Runtime.MarkFailed(extension, where, ex);
 
     public void Shutdown() =>
         _ui.TryEnqueue(DispatcherQueuePriority.Low, ShutdownCore);
@@ -181,11 +113,13 @@ public partial class App : Application
     {
         AppLog.Info("DesktopIsland exiting");
 
+        Guard("WindowManager Shutdown", () => WindowManager?.Shutdown());
+
         // Упавшие расширения уже освобождены в Quarantine
-        foreach (var extension in Extensions.Where(e => !_failed.Contains(e)))
+        foreach (var extension in Extensions.Where(e => !Runtime.IsFailed(e)))
             Guard($"Extension '{extension.Id}' Dispose", () => (extension as IDisposable)?.Dispose());
 
-        foreach (var (extension, host) in _hosts)
+        foreach (var (extension, host) in Runtime.Hosts)
             Guard($"Extension '{extension.Id}' host Dispose", host.Dispose);
 
         Guard("Ambient Dispose", () => Ambient?.Dispose());
@@ -193,7 +127,7 @@ public partial class App : Application
         Exit();
     }
 
-    private static void Guard(string what, Action action)
+    internal static void Guard(string what, Action action)
     {
         try { action(); }
         catch (Exception ex) { AppLog.Error($"{what} failed", ex); }

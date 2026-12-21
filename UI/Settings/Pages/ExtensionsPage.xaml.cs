@@ -30,7 +30,7 @@ public sealed partial class ExtensionsPage : UserControl
         App.Instance.Settings.Changed += Sync;
         App.Instance.Settings.SaveFailed += OnSaveFailed;
         App.Instance.Ambient.Changed += Sync;
-        App.Instance.FailedChanged += Sync;
+        App.Instance.Runtime.Changed += Sync;
         Sync();
     }
 
@@ -39,7 +39,7 @@ public sealed partial class ExtensionsPage : UserControl
         App.Instance.Settings.Changed -= Sync;
         App.Instance.Settings.SaveFailed -= OnSaveFailed;
         App.Instance.Ambient.Changed -= Sync;
-        App.Instance.FailedChanged -= Sync;
+        App.Instance.Runtime.Changed -= Sync;
     }
 
     private void OnSaveFailed(Exception ex)
@@ -80,7 +80,7 @@ public sealed partial class ExtensionsPage : UserControl
                 extensionSettings.Enabled,
                 extensionSettings.Signals,
                 ReferenceEquals(row.Extension, ambient),
-                App.Instance.IsFailed(row.Extension));
+                App.Instance.Runtime.GetFailure(row.Extension));
         }
     }
 

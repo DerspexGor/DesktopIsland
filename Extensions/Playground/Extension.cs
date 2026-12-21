@@ -4,7 +4,7 @@ using Microsoft.UI.Xaml.Controls;
 namespace DesktopIsland.Extensions.Playground;
 
 /// <summary>Только для разработки: ручной запуск сигналов в Dock. Регистрируется под #if DEBUG.</summary>
-public sealed partial class Extension : IExtension
+public sealed partial class Extension : IExtension, IDisposable
 {
     private readonly Controller _controller = new();
 
@@ -42,4 +42,6 @@ public sealed partial class Extension : IExtension
 
         return new ExpandView(_controller);
     }
+
+    public void Dispose() => _controller.Dispose();
 }

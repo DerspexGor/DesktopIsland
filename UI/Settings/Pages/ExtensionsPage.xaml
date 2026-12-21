@@ -192,7 +192,7 @@
                                         Padding="6,1"
                                         VerticalAlignment="Center"
                                         Background="{ThemeResource SystemFillColorCriticalBrush}"
-                                        ToolTipService.ToolTip="Failed to start. Details are in the log.">
+                                        ToolTipService.ToolTip="Failed. Details are in the log.">
 
                                         <TextBlock
                                             Text="Failed"
@@ -283,6 +283,23 @@
                                 BorderThickness="0,1,0,0">
 
                                 <StackPanel Spacing="12">
+
+                                    <!-- Failure: причина, место и время сбоя -->
+                                    <StackPanel
+                                        Spacing="2"
+                                        Visibility="{x:Bind IsFailed, Mode=OneWay}">
+
+                                        <TextBlock
+                                            Text="{x:Bind FailureTitle, Mode=OneWay}"
+                                            Foreground="{ThemeResource SystemFillColorCriticalBrush}" />
+
+                                        <TextBlock
+                                            Text="{x:Bind FailureMessage, Mode=OneWay}"
+                                            Style="{StaticResource SecondaryCaptionStyle}"
+                                            TextWrapping="Wrap"
+                                            IsTextSelectionEnabled="True" />
+
+                                    </StackPanel>
 
                                     <Grid ColumnSpacing="16">
                                         <Grid.ColumnDefinitions>

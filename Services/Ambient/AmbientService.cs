@@ -21,6 +21,7 @@ public sealed class AmbientService : IDisposable
     private readonly Dictionary<IExtension, Entry> _entries;
     private readonly Func<IReadOnlyList<IExtension>> _activeExtensions;
     private readonly SettingsService _settings;
+    private readonly ExtensionRuntime _runtime;
     private readonly DispatcherQueue _ui = DispatcherQueue.GetForCurrentThread();
 
     /// <summary>Выбранное Ambient-расширение. null: показывать нечего.</summary>
@@ -31,9 +32,11 @@ public sealed class AmbientService : IDisposable
     public AmbientService(
         IEnumerable<IExtension> extensions,
         SettingsService settings,
+        ExtensionRuntime runtime,
         Func<IReadOnlyList<IExtension>> activeExtensions)
     {
         _settings = settings;
+        _runtime = runtime;
         _activeExtensions = activeExtensions;
         _entries = extensions.ToDictionary(e => e, e => new Entry(e));
 
@@ -45,6 +48,7 @@ public sealed class AmbientService : IDisposable
         }
 
         _settings.Changed += OnSettingsChanged;
+        _runtime.Changed += Recompute;      // расширение признано упавшим: пересчёт уже после выхода из стека сбоя
         Recompute();
     }
 
@@ -168,12 +172,10 @@ public sealed class AmbientService : IDisposable
         Changed?.Invoke();
     }
 
-    /// <summary>Состав доступных расширений изменился снаружи (например, одно признано упавшим).</summary>
-    public void Refresh() => Recompute();
-
     public void Dispose()
     {
         _settings.Changed -= OnSettingsChanged;
+        _runtime.Changed -= Recompute;
 
         foreach (var entry in _entries.Values)
         {

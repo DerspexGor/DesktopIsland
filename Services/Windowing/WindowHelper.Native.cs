@@ -53,6 +53,10 @@ public static partial class WindowHelper
     [LibraryImport("user32.dll", EntryPoint = "FindWindowW", StringMarshalling = StringMarshalling.Utf16)]
     private static partial IntPtr FindWindow(string lpClassName, string? lpWindowName);
 
+    [LibraryImport("user32.dll", EntryPoint = "FindWindowExW", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial IntPtr FindWindowEx(
+        IntPtr hWndParent, IntPtr hWndChildAfter, string? lpszClass, string? lpszWindow);
+
     [LibraryImport("user32.dll")]
     private static partial IntPtr SetParent(IntPtr hWndChild, IntPtr hWndNewParent);
 

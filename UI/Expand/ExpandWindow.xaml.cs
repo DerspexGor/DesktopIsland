@@ -31,7 +31,7 @@ public sealed partial class ExpandWindow : Window
     {
         RefreshExtensions();
         App.Instance.Settings.Changed += RefreshExtensions;
-        App.Instance.FailedChanged += RefreshExtensions;
+        App.Instance.Runtime.Changed += RefreshExtensions;
     }
 
     public void SelectExtension(string id)
@@ -43,11 +43,12 @@ public sealed partial class ExpandWindow : Window
     }
 
     public void Reposition() =>
-        AppWindow.MoveAndResize(WindowHelper.GetBottomLeftRect(
+        AppWindow.MoveAndResize(WindowHelper.GetBottomRect(
             this,
             IslandLayout.ExpandWidth,
             IslandLayout.ExpandHeight,
-            IslandLayout.ExpandMargin));
+            IslandLayout.ExpandMargin,
+            WindowHelper.GetDockSide()));
 
     /// <summary>Список включённых изменился (включили, выключили, поменяли порядок): пересобрать навигацию.</summary>
     private void RefreshExtensions()
@@ -159,7 +160,7 @@ public sealed partial class ExpandWindow : Window
         _closed = true;
 
         App.Instance.Settings.Changed -= RefreshExtensions;
-        App.Instance.FailedChanged -= RefreshExtensions;
+        App.Instance.Runtime.Changed -= RefreshExtensions;
         ExtensionContent.Content = null;
         _views.Clear();
     }

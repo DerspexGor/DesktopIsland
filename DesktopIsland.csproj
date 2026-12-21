@@ -37,14 +37,15 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Include="Extensions\Music\Views\DockView.xaml.translate.cs" />
+	<None Include="Extensions\Music\Views\DockView.xaml.translate.cs" />
   </ItemGroup>
-<ItemGroup>
+
+  <ItemGroup>
 	<Using Include="DesktopIsland.Common" />
-</ItemGroup>
+  </ItemGroup>
 
   <!--
-    Defining the "Msix" ProjectCapability here allows the Single-project MSIX Packaging
+	Defining the "Msix" ProjectCapability here allows the Single-project MSIX Packaging
     Tools extension to be activated for this project even if the Windows App SDK Nuget
     package has not yet been restored.
   -->
@@ -61,28 +62,31 @@
     <PropertyGroup> above to opt out.
   -->
   <ItemGroup>
-	  <PackageReference Include="H.NotifyIcon.WinUI" Version="2.4.1" />
-	  <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="*" />
-	  <PackageReference Include="Microsoft.WindowsAppSDK" Version="*" />
-	  <PackageReference Include="Microsoft.Windows.SDK.BuildTools.WinApp" Version="*" />
-	  <PackageReference Include="WinUIEx" Version="2.9.3" />
+	<PackageReference Include="H.NotifyIcon.WinUI" Version="2.4.1" />
+	<PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.3231" />
+	<PackageReference Include="Microsoft.WindowsAppSDK" Version="2.7.2" />
+	<PackageReference Include="Microsoft.Windows.SDK.BuildTools.WinApp" Version="0.8.0" />
+	<PackageReference Include="WinUIEx" Version="2.9.3" />
   </ItemGroup>
 
-	<ItemGroup Condition="'$(Configuration)' != 'Debug'">
-		<Compile Remove="Extensions\Playground\**" />
-		<Page Remove="Extensions\Playground\**" />
-	</ItemGroup>
+  <ItemGroup Condition="'$(Configuration)' != 'Debug'">
+	<Compile Remove="Extensions\Playground\**" />
+	<Page Remove="Extensions\Playground\**" />
+  </ItemGroup>
 
-	<ItemGroup>
-	  <Page Update="UI\Settings\Pages\AboutPage.xaml">
-	    <Generator>MSBuild:Compile</Generator>
-	  </Page>
-	</ItemGroup>
-	
+  <ItemGroup>
+	<Page Update="UI\Settings\Pages\AboutPage.xaml">
+	  <Generator>MSBuild:Compile</Generator>
+	</Page>
+	<Compile Update="Services\Extensions\ExtensionRuntime.cs">
+	  <Visible>true</Visible>
+	</Compile>
+  </ItemGroup>
+
   <!--
-    Defining the "HasPackageAndPublishMenuAddedByProject" property here allows the Solution
-    Explorer "Package and Publish" context menu entry to be enabled for this project even if
-    the Windows App SDK Nuget package has not yet been restored.
+	Defining the "HasPackageAndPublishMenuAddedByProject" property here allows the Solution
+	Explorer "Package and Publish" context menu entry to be enabled for this project even if
+	the Windows App SDK Nuget package has not yet been restored.
   -->
   <PropertyGroup Condition="'$(DisableHasPackageAndPublishMenuAddedByProject)'!='true' and '$(EnableMsixTooling)'=='true'">
     <HasPackageAndPublishMenu>true</HasPackageAndPublishMenu>
@@ -90,17 +94,17 @@
 
   <!-- Publish Properties -->
   <PropertyGroup>
-	<PublishReadyToRun>False</PublishReadyToRun>
-	<PublishTrimmed>False</PublishTrimmed>
-    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <GenerateAppInstallerFile>False</GenerateAppInstallerFile>
-    <AppxPackageSigningEnabled>True</AppxPackageSigningEnabled>
-    <PackageCertificateKeyFile>DesktopIsland_TemporaryKey.pfx</PackageCertificateKeyFile>
-    <AppxPackageSigningTimestampDigestAlgorithm>SHA256</AppxPackageSigningTimestampDigestAlgorithm>
-    <AppxAutoIncrementPackageRevision>True</AppxAutoIncrementPackageRevision>
-    <GenerateTestArtifacts>False</GenerateTestArtifacts>
-    <AppxBundle>Never</AppxBundle>
-    <HoursBetweenUpdateChecks>0</HoursBetweenUpdateChecks>
-    <PackageCertificateThumbprint>D0A4AD5C84B978583ACEC8FAADBBB4DBD3A96486</PackageCertificateThumbprint>
+	<PublishReadyToRun>false</PublishReadyToRun>
+	<PublishTrimmed>false</PublishTrimmed>
+	<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+	<GenerateAppInstallerFile>false</GenerateAppInstallerFile>
+	<AppxPackageSigningEnabled>true</AppxPackageSigningEnabled>
+	<PackageCertificateKeyFile>DesktopIsland_TemporaryKey.pfx</PackageCertificateKeyFile>
+	<AppxPackageSigningTimestampDigestAlgorithm>SHA256</AppxPackageSigningTimestampDigestAlgorithm>
+	<AppxAutoIncrementPackageRevision>true</AppxAutoIncrementPackageRevision>
+	<GenerateTestArtifacts>false</GenerateTestArtifacts>
+	<AppxBundle>Never</AppxBundle>
+	<HoursBetweenUpdateChecks>0</HoursBetweenUpdateChecks>
+	<PackageCertificateThumbprint>D0A4AD5C84B978583ACEC8FAADBBB4DBD3A96486</PackageCertificateThumbprint>
   </PropertyGroup>
 </Project>

@@ -1,4 +1,3 @@
-
 using DesktopIsland.Extensions;
 using DesktopIsland.Services;
 using Microsoft.UI.Xaml;
@@ -84,9 +83,8 @@ public sealed partial class DockWindow : Window
         }
         catch (Exception ex)
         {
-            // Мы внутри обработчика Ambient.Changed: пересчёт выбора только после выхода из него,
-            // иначе вложенный ApplyAmbient перезапишется внешним
-            DispatcherQueue.TryEnqueue(() => App.Instance.MarkFailed(extension, "CreateDockView", ex));
+            // Runtime откладывает Changed: пересчёт Ambient произойдёт после выхода из текущего обработчика
+            App.Instance.MarkFailed(extension, "CreateDockView", ex);
             return null;
         }
     }
@@ -101,6 +99,7 @@ public sealed partial class DockWindow : Window
             IslandLayout.DockLeft,
             IslandLayout.DockWidth,
             IslandLayout.DockVerticalMargin,
+            IslandLayout.DockGap,
             show);
 
     // --------------------------------------------------

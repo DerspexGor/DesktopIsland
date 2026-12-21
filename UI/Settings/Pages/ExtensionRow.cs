@@ -75,6 +75,24 @@ public sealed partial class ExtensionRow(IExtension extension) : ObservableBase
         }
     }
 
+    private string _failureTitle = "";
+
+    /// <summary>«Failed in CreateDockView at 11:02:08»: где и когда. Пусто, если расширение не упало.</summary>
+    public string FailureTitle
+    {
+        get => _failureTitle;
+        private set => SetProperty(ref _failureTitle, value);
+    }
+
+    private string _failureMessage = "";
+
+    /// <summary>Причина сбоя: первая строка сообщения исключения. Полный стек в ext-{id}.log.</summary>
+    public string FailureMessage
+    {
+        get => _failureMessage;
+        private set => SetProperty(ref _failureMessage, value);
+    }
+
     /// <summary>Упавшее расширение включить нельзя: оно исключено до перезапуска.</summary>
     public bool CanEdit => !IsFailed || Enabled;
 
@@ -106,12 +124,15 @@ public sealed partial class ExtensionRow(IExtension extension) : ObservableBase
     public string ExpandGlyph =>
         IsExpanded ? "\uE70E" : "\uE70D";
 
-    public void Apply(bool enabled, bool signals, bool isAmbient, bool failed)
+    public void Apply(bool enabled, bool signals, bool isAmbient, ExtensionFailure? failure)
     {
         Enabled = enabled;
         Signals = signals;
         IsAmbient = isAmbient;
-        IsFailed = failed;
+
+        FailureTitle = failure is null ? "" : $"Failed in {failure.Where} at {failure.Time:HH:mm:ss}";
+        FailureMessage = failure?.Message ?? "";
+        IsFailed = failure is not null;
     }
 
     private void RefreshLog() => HasLog = File.Exists(LogPath);

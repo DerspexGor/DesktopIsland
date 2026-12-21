@@ -26,12 +26,13 @@ public static partial class WindowHelper
 
     // Позиционирование: вход в DIP, результат в пикселях.
 
-    /// <summary>Левый нижний угол рабочей области.</summary>
-    public static RectInt32 GetBottomLeftRect(
+    /// <summary>Нижний угол рабочей области: левый или правый, по стороне Dock.</summary>
+    public static RectInt32 GetBottomRect(
         Window window,
         double widthDip,
         double heightDip,
         double marginDip,
+        DockSide side,
         double bottomOffsetDip = 0)
     {
         double scale = GetScale(window);
@@ -49,7 +50,9 @@ public static partial class WindowHelper
 
         return new RectInt32
         {
-            X = area.X + margin,
+            X = side == DockSide.Right
+                ? area.X + area.Width - margin - width
+                : area.X + margin,
             Y = y,
             Width = Math.Max(width, 1),
             Height = Math.Max(height, 1)

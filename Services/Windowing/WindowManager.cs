@@ -308,4 +308,20 @@ public sealed partial class WindowManager
     public bool IsIslandForeground() =>
         (_dockWindow is not null && WindowHelper.IsForeground(_dockWindow))
         || (_expandWindow is not null && WindowHelper.IsForeground(_expandWindow));
+
+    /// <summary>
+    /// Вызывается перед Exit(): останавливает таймеры и закрывает Expand и Settings.
+    /// Dock не трогаем: его закрытие отменяется и на выход не влияет.
+    /// </summary>
+    public void Shutdown()
+    {
+        _watchdog?.Stop();
+        _hideTimer?.Stop();
+
+        try { _expandWindow?.Close(); }
+        catch (Exception ex) { AppLog.Warn("Expand window close failed on exit", ex); }
+
+        try { _settingsWindow?.Close(); }
+        catch (Exception ex) { AppLog.Warn("Settings window close failed on exit", ex); }
+    }
 }
