@@ -7,14 +7,6 @@ internal sealed record DockerEndpoint(string ContextName, string Host)
 {
     private const string PipePrefix = "npipe://";
 
-    /// <summary>"ssh", "tcp", "npipe"…: для сообщений об ошибках.</summary>
-    public string Scheme => Host.IndexOf("://", StringComparison.Ordinal) is > 0 and var i
-        ? Host[..i]
-        : "unknown";
-
-    /// <summary>Подключаемся напрямую (пока только именованный канал).</summary>
-    public bool IsSupported => TryGetPipe(out _, out _);
-
     /// <summary>Endpoint принадлежит Docker Desktop: локальный канал dockerDesktop*Engine.</summary>
     public bool IsDockerDesktop =>
         TryGetPipe(out string server, out string name)

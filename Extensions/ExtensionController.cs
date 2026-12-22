@@ -1,5 +1,3 @@
-using DesktopIsland.Common;
-
 namespace DesktopIsland.Extensions;
 
 /// <summary>
@@ -50,14 +48,6 @@ public abstract class ExtensionController : ObservableBase, IDisposable
             return;
 
         _disposed = true;
-
-        try
-        {
-            OnDispose();
-        }
-        finally
-        {
-            GC.SuppressFinalize(this);
-        }
+        OnDispose();
     }
 }

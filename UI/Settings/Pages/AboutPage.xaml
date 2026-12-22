@@ -8,13 +8,7 @@
     <StackPanel Spacing="16">
         <TextBlock Text="About" FontSize="26" FontWeight="SemiBold" />
 
-        <Border
-            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-            BorderThickness="1"
-            CornerRadius="{StaticResource ControlCornerRadius}"
-            Padding="16">
-
+        <Border Style="{StaticResource CardStyle}" Padding="16">
             <Grid ColumnSpacing="16">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
@@ -34,7 +28,7 @@
                         Text="{x:Bind Version}"
                         Style="{StaticResource SecondaryCaptionStyle}" />
                     <TextBlock
-                        Text="Taskbar widget with extensions: Music, Docker, Calendar."
+                        Text="Taskbar widget with extensions: Music, Docker."
                         Style="{StaticResource SecondaryCaptionStyle}"
                         TextWrapping="Wrap" />
                     <HyperlinkButton
@@ -46,13 +40,7 @@
             </Grid>
         </Border>
 
-        <Border
-            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-            BorderThickness="1"
-            CornerRadius="{StaticResource ControlCornerRadius}"
-            Padding="16">
-
+        <Border Style="{StaticResource CardStyle}" Padding="16">
             <StackPanel Spacing="12">
                 <TextBlock Text="Logs" Style="{StaticResource SubtitleTextBlockStyle}" />
 

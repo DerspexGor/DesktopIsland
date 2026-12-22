@@ -60,6 +60,8 @@ public sealed partial class WindowManager
         _watchdog.Interval = TimeSpan.FromMilliseconds(1500);
         _watchdog.Tick += (_, _) => WatchDock();
         _watchdog.Start();
+
+        StartLayoutWatch(ui);
     }
 
     // ───────────── Dock ─────────────
@@ -316,6 +318,7 @@ public sealed partial class WindowManager
     public void Shutdown()
     {
         _watchdog?.Stop();
+        _layoutWatch?.Stop();
         _hideTimer?.Stop();
 
         try { _expandWindow?.Close(); }

@@ -10,7 +10,6 @@ public partial class App : Application
     private DispatcherQueue _ui = null!;
 
     public static App Instance { get; private set; } = null!;
-    public StartupService Startup { get; } = new();
 
     /// <summary>Все созданные расширения (включая отключённые и упавшие). Заполняется в OnLaunched.</summary>
     public IReadOnlyList<IExtension> Extensions { get; private set; } = [];
@@ -21,8 +20,6 @@ public partial class App : Application
     public NotificationHub Notifications { get; private set; } = null!;
     public WindowManager WindowManager { get; private set; } = null!;
     public TrayIconService TrayIcon { get; private set; } = null!;
-
-    public IExtension? AmbientExtension => Ambient.Current;
 
     /// <summary>Включённые расширения в порядке пользователя (порядок записей в settings.json).</summary>
     public IReadOnlyList<IExtension> ActiveExtensions =>

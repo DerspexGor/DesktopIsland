@@ -70,7 +70,7 @@ public sealed partial class ExtensionsPage : UserControl
                 Rows.Move(current, i);
         }
 
-        var ambient = App.Instance.AmbientExtension;
+        var ambient = App.Instance.Ambient.Current;
 
         foreach (var row in Rows)
         {

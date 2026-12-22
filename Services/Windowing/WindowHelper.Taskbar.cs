@@ -173,4 +173,30 @@ public static partial class WindowHelper
         _lastLoggedLayout = layout;
         AppLog.Info($"Dock layout: side {layout.Side}, Widgets {(layout.WidgetsShown ? "on" : "off")}");
     }
+
+    /// <summary>Всё, от чего зависит позиция Dock. Изменилось хоть что-то: Dock пора переставить.</summary>
+    public readonly record struct TaskbarStamp(
+        DockSide Side, bool WidgetsShown,
+        int Left, int Top, int Right, int Bottom,
+        int TrayLeft);
+
+    /// <summary>Правый край окна в пикселях экрана. null: окна нет.</summary>
+    public static int? GetRightEdge(IntPtr hwnd) =>
+        GetWindowRect(hwnd, out var rect) ? rect.Right : null;
+
+    /// <summary>Только чтение: реестр и два GetWindowRect. null: панель задач не найдена.</summary>
+    public static TaskbarStamp? GetTaskbarStamp()
+    {
+        IntPtr taskbar = FindTaskbar();
+
+        if (taskbar == IntPtr.Zero || !GetWindowRect(taskbar, out var rect))
+            return null;
+
+        var layout = GetDockLayout();
+
+        return new TaskbarStamp(
+            layout.Side, layout.WidgetsShown,
+            rect.Left, rect.Top, rect.Right, rect.Bottom,
+            GetTrayLeft(taskbar, rect.Left, rect.Right - rect.Left));
+    }
 }

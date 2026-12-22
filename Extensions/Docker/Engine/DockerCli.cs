@@ -27,7 +27,7 @@ internal static class DockerCli
     /// <summary>docker.exe найден. Дёшево: кэш плюс File.Exists, поиск только пока CLI не найден.</summary>
     public static bool IsInstalled() => Locate() is not null;
 
-    // Docker Desktop (не привязаны к context: этап 3)
+    // Docker Desktop (не привязаны к context)
     public static Task StartEngineAsync(CancellationToken ct) =>
         RunAsync(["desktop", "start"], Timeout, ct);
 

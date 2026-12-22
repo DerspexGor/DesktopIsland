@@ -19,7 +19,6 @@
     </UserControl.Resources>
 
     <StackPanel Spacing="16">
-
         <StackPanel Spacing="2">
             <TextBlock
                 Text="Extensions"
@@ -88,14 +87,8 @@
             <ListView.ItemTemplate>
                 <DataTemplate x:DataType="local:ExtensionRow">
 
-                    <Border
-                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                        BorderThickness="1"
-                        CornerRadius="{StaticResource ControlCornerRadius}">
-
+                    <Border Style="{StaticResource CardStyle}" Padding="0">
                         <Grid RowSpacing="0">
-
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="Auto" />

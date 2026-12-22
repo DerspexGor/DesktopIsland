@@ -14,7 +14,6 @@ public static class ExtensionRegistry
 
 #if DEBUG
         Add(all, "playground", () => new Playground.Extension());
-        Add(all, "calendar", () => new Calendar.Extension());
 #endif
         Add(all, "music", () => new Music.Extension());
         Add(all, "docker", () => new Docker.Extension());

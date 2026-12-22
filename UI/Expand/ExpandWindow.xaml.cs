@@ -48,7 +48,8 @@ public sealed partial class ExpandWindow : Window
             IslandLayout.ExpandWidth,
             IslandLayout.ExpandHeight,
             IslandLayout.ExpandMargin,
-            WindowHelper.GetDockSide()));
+            WindowHelper.GetDockSide(),
+            App.Instance.WindowManager.GetDockRightEdge()));
 
     /// <summary>Список включённых изменился (включили, выключили, поменяли порядок): пересобрать навигацию.</summary>
     private void RefreshExtensions()

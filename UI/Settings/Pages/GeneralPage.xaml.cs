@@ -84,8 +84,6 @@ public sealed partial class GeneralPage : UserControl
 
     private async Task RefreshAsync()
     {
-        var startup = App.Instance.Startup;
-
         if (!StartupService.IsSupported)
         {
             Apply(isOn: false, enabled: false, "Available only in the installed (MSIX) version");
