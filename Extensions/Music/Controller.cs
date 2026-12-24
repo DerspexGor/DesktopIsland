@@ -2,8 +2,6 @@
 using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.Foundation;
 using Windows.Media.Control;
-using Windows.Storage.Streams;
-
 
 namespace DesktopIsland.Extensions.Music;
 
@@ -13,17 +11,16 @@ public sealed partial class Controller : ExtensionController
     private readonly DispatcherQueue _dispatcherQueue;
     private readonly DispatcherQueueTimer _positionTimer;
     private TrackSignals? _signals;
-    private int _mediaVersion;
     private int _activation;           // номер включения: отличает устаревший InitializeAsync
     private bool _expandActive;        // Expand на экране: только тогда нужна позиция
+    public bool HasTimeline => Duration > TimeSpan.Zero;
+
+    private IReadOnlyList<MediaSessionItem> _snapshot = [];    // новая ссылка только при смене списка
+    public IReadOnlyList<MediaSessionItem> Sessions => _snapshot;
+    private Task _activeLoad = Task.CompletedTask;     // загрузка метаданных активной сессии
 
     private GlobalSystemMediaTransportControlsSessionManager? _manager;
-    private GlobalSystemMediaTransportControlsSession? _session;
-
-    // Точка отсчёта: позиция в момент _anchorTime. Текущая позиция считается от неё.
-    private TimeSpan _anchorPosition;
-    private DateTimeOffset _anchorTime = DateTimeOffset.UtcNow;
-    private double _playbackRate = 1.0;
+    private MediaSessionItem? _session;
 
     private string _title = "Nothing playing";
     private string _artist = "";
@@ -75,7 +72,103 @@ public sealed partial class Controller : ExtensionController
             OnPropertyChanged(nameof(DurationText));
             OnPropertyChanged(nameof(DurationSeconds));
             OnPropertyChanged(nameof(Progress));
+            OnPropertyChanged(nameof(HasTimeline));
         }
+    }
+
+    private bool _pinned;      // плеер выбран вручную
+
+    private readonly List<MediaSessionItem> _sessions = [];
+    public int SessionCount => _sessions.Count;
+    public int ActiveIndex => _session is null ? -1 : _sessions.IndexOf(_session);
+    public bool HasMultipleSessions => _sessions.Count > 1;
+    public bool IsPinned => _pinned;
+    public string ActiveSourceName => _session?.SourceName ?? "";
+    public string SessionPosition => $"{ActiveIndex + 1}/{SessionCount}";
+    public string SwitcherTooltip => $"{ActiveSourceName} · {SessionPosition}";
+
+    private MediaSessionItem? _scrubbing;      // чью позицию сейчас тянут
+    private bool _canSeek;
+
+    public bool CanSeek
+    {
+        get => _canSeek;
+        private set => SetProperty(ref _canSeek, value);
+    }
+
+    private void UpdateCanSeek() =>
+        CanSeek = _session is { CanSeek: true } && Duration > TimeSpan.Zero;
+
+    public void BeginSeek() => _scrubbing = _session;
+
+    public void EndSeek(double seconds)
+    {
+        if (_scrubbing is not { } session)
+            return;
+
+        _scrubbing = null;
+
+        // Пока тянули, плеер сменился: чужую позицию не применяем
+        if (ReferenceEquals(session, _session))
+            _ = SeekAsync(session, TimeSpan.FromSeconds(seconds));
+        else
+            SyncPosition();
+    }
+
+    private async Task SeekAsync(MediaSessionItem session, TimeSpan position)
+    {
+        session.SetPosition(position);
+        SyncPosition();
+
+        try
+        {
+            await session.Source.TryChangePlaybackPositionAsync((session.StartTime + position).Ticks);
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("Music seek failed", ex, throttleKey: "music-seek");
+        }
+    }
+
+    public void SelectSession(MediaSessionItem session)
+    {
+        if (!_sessions.Contains(session))
+            return;
+
+        _pinned = true;
+        SetActive(session, byUser: true);
+        NotifySelection();
+    }
+
+    public void SelectPreviousSession() => SelectByOffset(-1);
+
+    public void SelectNextSession() => SelectByOffset(1);
+
+    public void SelectAutomatically()
+    {
+        _pinned = false;
+        SetActive(PickDefault(), byUser: true);
+        NotifySelection();
+    }
+
+    private void SelectByOffset(int step)
+    {
+        int count = _sessions.Count;
+
+        if (count > 1)
+            SelectSession(_sessions[(ActiveIndex + step + count) % count]);
+    }
+
+    private void NotifySelection()
+    {
+        OnPropertyChanged(nameof(Sessions));
+        OnPropertyChanged(nameof(SessionCount));
+        OnPropertyChanged(nameof(ActiveIndex));
+        OnPropertyChanged(nameof(HasMultipleSessions));
+        OnPropertyChanged(nameof(IsPinned));
+        OnPropertyChanged(nameof(ActiveSourceName));
+        OnPropertyChanged(nameof(SessionPosition));
+        OnPropertyChanged(nameof(SwitcherTooltip));
     }
 
     public bool IsPlaying
@@ -162,17 +255,24 @@ public sealed partial class Controller : ExtensionController
 
         _activation++;      // незавершённый InitializeAsync устарел
         _positionTimer.Stop();
-
-        if (_manager is not null)
-        {
-            _manager.CurrentSessionChanged -= OnCurrentSessionChanged;
-            _manager.SessionsChanged -= OnSessionsChanged;
-            _manager = null;
-        }
+        _manager?.SessionsChanged -= OnSessionsChanged;
+        _manager = null;
 
         // _session = null делает незавершённые RefreshMediaPropertiesAsync устаревшими (Stale)
-        DetachSession();
+        DisposeSessions();
         ClearState();
+    }
+
+    private void DisposeSessions()
+    {
+        foreach (var session in _sessions)
+            session.Dispose();
+
+        _sessions.Clear();
+        _session = null;
+        _pinned = false;
+        _snapshot = [];
+        NotifySelection();
     }
 
     private async Task InitializeAsync(int activation)
@@ -188,10 +288,10 @@ public sealed partial class Controller : ExtensionController
                 return;                 // выключили и снова включили, пока ждали
 
             _manager = manager;
-            _manager.CurrentSessionChanged += OnCurrentSessionChanged;
             _manager.SessionsChanged += OnSessionsChanged;
 
-            await RefreshSessionAsync();
+            SyncSessions();
+            await _activeLoad;
 
             if (_active && activation == _activation)
                 _signals?.MarkBaselineReady();
@@ -230,222 +330,165 @@ public sealed partial class Controller : ExtensionController
     /// <summary>Считает текущую позицию от точки отсчёта.</summary>
     private void SyncPosition()
     {
-        var position = _anchorPosition;
-
-        if (_isPlaying)
-            position += (DateTimeOffset.UtcNow - _anchorTime) * _playbackRate;
-
-        if (position < TimeSpan.Zero)
-            position = TimeSpan.Zero;
-
-        if (Duration > TimeSpan.Zero && position > Duration)
-            position = Duration;
-
-        Position = position;
-    }
-
-    private void OnCurrentSessionChanged(
-        GlobalSystemMediaTransportControlsSessionManager sender,
-        CurrentSessionChangedEventArgs args)
-    {
-        Post(() => _ = RunGuardedAsync(RefreshSessionAsync));
+        // Пока тянут ползунок, таймер его не двигает
+        if (_scrubbing is null)
+            Position = _session?.GetPosition() ?? TimeSpan.Zero;
     }
 
     private void OnSessionsChanged(
         GlobalSystemMediaTransportControlsSessionManager sender,
-        SessionsChangedEventArgs args)
-    {
-        Post(() => _ = RunGuardedAsync(RefreshSessionAsync));
-    }
+        SessionsChangedEventArgs args) => Post(SyncSessions);
 
-    private async Task RefreshSessionAsync()
+    /// <summary>Приводит список в соответствие с системным и проверяет активную сессию.</summary>
+    private void SyncSessions()
     {
         if (_manager is null)
             return;
 
-        var session = _manager.GetCurrentSession();
+        var old = _sessions.ToDictionary(s => s.Id);
+        var next = new List<MediaSessionItem>();
+        var added = new List<MediaSessionItem>();
 
-        // Та же сессия (например, SessionsChanged из-за чужого плеера): ничего не изменилось
+        foreach (var source in _manager.GetSessions())
+        {
+            string id = source.SourceAppUserModelId;
+
+            // Две сессии одного приложения: берём первую
+            if (next.Any(s => s.Id == id))
+                continue;
+
+            if (old.TryGetValue(id, out var item) && ReferenceEquals(item.Source, source))
+            {
+                old.Remove(id);
+            }
+            else
+            {
+                item = CreateSession(source);
+                added.Add(item);
+            }
+
+            next.Add(item);
+        }
+
+        foreach (var gone in old.Values)
+            gone.Dispose();
+
+        _sessions.Clear();
+        _sessions.AddRange(next);
+
+        _snapshot = (MediaSessionItem[])[.. _sessions];
+
+        foreach (var item in added)
+        {
+            item.UpdatePlaybackInfo();
+            item.UpdateTimeline();
+        }
+
+        var active = _sessions.FirstOrDefault(s => s.Id == _session?.Id);
+
+        if (active is null)
+            _pinned = false;      // выбранный вручную плеер закрылся
+
+        if (!_pinned && active is not { IsPlaying: true })
+            active = added.FirstOrDefault(s => s.IsPlaying) ?? active;
+
+        SetActive(active ?? PickDefault());
+
+        // Остальным нужны только название и исполнитель
+        foreach (var item in added.Where(s => !ReferenceEquals(s, _session)))
+            _ = item.LoadMetadataAsync();
+
+        NotifySelection();
+    }
+
+    private MediaSessionItem CreateSession(GlobalSystemMediaTransportControlsSession source)
+    {
+        var session = new MediaSessionItem(source, Post, Log);
+        bool IsActive() => ReferenceEquals(_session, session);
+
+        session.MetadataChanged += () => { if (IsActive()) ApplyMetadata(session); };
+        session.PlaybackChanged += () => { if (IsActive()) ApplyPlayback(session); };
+        session.TimelineChanged += () => { if (IsActive()) ApplyTimeline(session); };
+        session.TrackReady += () =>
+        {
+            if (IsActive())
+                _signals?.Announce(session.Title, session.Artist, session.Cover);
+        };
+        session.Started += () =>
+        {
+            if (!_pinned && _session is not { IsPlaying: true })
+            {
+                SetActive(session);
+                NotifySelection();
+            }
+        };
+
+        return session;
+    }
+
+    private MediaSessionItem? PickDefault()
+    {
+        string? currentId = _manager?.GetCurrentSession()?.SourceAppUserModelId;
+
+        return _sessions
+            .OrderByDescending(s => s.IsPlaying)
+            .ThenByDescending(s => s.Id == currentId)
+            .FirstOrDefault();
+    }
+
+    private void SetActive(MediaSessionItem? session, bool byUser = false)
+    {
         if (ReferenceEquals(_session, session))
             return;
 
         if (_session is not null)
         {
-            DetachSession();
+            _session.WantsCover = false;
+            _session.IsActive = false;
         }
 
         _session = session;
 
-        if (_session is not null)
-        {
-            _session.MediaPropertiesChanged += OnMediaPropertiesChanged;
-            _session.PlaybackInfoChanged += OnPlaybackInfoChanged;
-            _session.TimelinePropertiesChanged += OnTimelinePropertiesChanged;
-        }
+        _session?.IsActive = true;
 
-        if (_session is null)
+        if (session is null)
         {
             ClearState();
             return;
         }
 
         IsAvailable = true;
+        ApplyPlayback(session);
+        ApplyTimeline(session);
 
-        await RefreshMediaPropertiesAsync();
-        UpdatePlaybackInfo();
-        UpdateTimeline();
-    }
-
-    private void OnMediaPropertiesChanged(
-        GlobalSystemMediaTransportControlsSession sender,
-        MediaPropertiesChangedEventArgs args)
-    {
-        Post(() => _ = RunGuardedAsync(RefreshMediaPropertiesAsync));
-    }
-
-    private void OnPlaybackInfoChanged(
-        GlobalSystemMediaTransportControlsSession sender,
-        PlaybackInfoChangedEventArgs args)
-    {
-        Post(UpdatePlaybackInfo);
-    }
-
-    private void OnTimelinePropertiesChanged(
-        GlobalSystemMediaTransportControlsSession sender,
-        TimelinePropertiesChangedEventArgs args)
-    {
-        Post(UpdateTimeline);
+        _signals?.SilenceNext(byUser);
+        session.WantsCover = true;
+        _activeLoad = session.LoadMetadataAsync();
     }
 
 
-    private async Task RefreshMediaPropertiesAsync()
+    private void ApplyMetadata(MediaSessionItem session)
     {
-        var session = _session;
-        if (session is null)
-            return;
+        Title = session.Title;
+        Artist = session.Artist;
+        Cover = session.Cover;
 
-        int version = ++_mediaVersion;
-        bool Stale() => version != _mediaVersion || !ReferenceEquals(_session, session);
-
-        string title = "Unknown title";
-        string artist = "";
-
-        void Done()
-        {
-            if (!Stale())
-                _signals?.Announce(title, artist, Cover);
-        }
-
-        try
-        {
-            var properties = await session.TryGetMediaPropertiesAsync();
-            if (Stale()) return;
-
-            bool hasTitle = !string.IsNullOrWhiteSpace(properties.Title);
-            title = hasTitle ? properties.Title : "Unknown title";
-            artist = properties.Artist ?? "";
-
-            bool trackChanged = title != Title || artist != Artist;
-
-            Title = title;
-            Artist = artist;
-
-            if (hasTitle)
-                _signals?.Seen(title, artist);
-
-            if (trackChanged)
-                Cover = null;
-
-            for (int attempt = 0; ; attempt++)
-            {
-                if (properties.Thumbnail is not null)
-                {
-                    var bitmap = await LoadCoverAsync(properties.Thumbnail);
-                    if (Stale()) return;
-                    Cover = bitmap;
-                    Done();
-                    return;
-                }
-
-                if (attempt >= 3)
-                {
-                    Done();               // обложки нет, шлём сигнал без неё
-                    return;
-                }
-
-                await Task.Delay(500);
-                if (Stale()) return;
-
-                properties = await session.TryGetMediaPropertiesAsync();
-                if (Stale()) return;
-            }
-        }
-        catch (Exception ex)
-        {
-            Log.Warn("Music properties failed", ex, throttleKey: "music-props");
-            if (Stale()) return;
-            Cover = null;
-            Done();
-        }
+        if (session.HasTitle)
+            _signals?.Seen(session.Title, session.Artist);
     }
 
-    private static async Task<BitmapImage> LoadCoverAsync(IRandomAccessStreamReference thumbnail)
+    private void ApplyPlayback(MediaSessionItem session)
     {
-        using var stream = await thumbnail.OpenReadAsync();
-
-        // Только ширина: высота подстроится, пропорции обложки не искажаются
-        var bitmap = new BitmapImage { DecodePixelWidth = 256 };
-
-        await bitmap.SetSourceAsync(stream);
-        return bitmap;
-    }
-
-    private void UpdatePlaybackInfo()
-    {
-        if (_session is null)
-            return;
-
-        var info = _session.GetPlaybackInfo();
-
-        bool playing =
-            info.PlaybackStatus ==
-            GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
-
-        _playbackRate = info.PlaybackRate ?? 1.0;
-
-        if (playing != _isPlaying)
-        {
-            // Фиксируем позицию на момент смены play/pause, чтобы не было скачка
-            SyncPosition();
-            _anchorPosition = Position;
-            _anchorTime = DateTimeOffset.UtcNow;
-
-            IsPlaying = playing;
-        }
-    }
-
-    private void UpdateTimeline()
-    {
-        if (_session is null)
-            return;
-
-        var timeline = _session.GetTimelineProperties();
-
-        var duration = timeline.EndTime - timeline.StartTime;
-        Duration = duration > TimeSpan.Zero ? duration : TimeSpan.Zero;
-
-        // Позиция из системы относится к LastUpdatedTime, а не к "сейчас"
-        var reportedAt = timeline.LastUpdatedTime;
-        var now = DateTimeOffset.UtcNow;
-
-        // Часть приложений не заполняет это поле или отдаёт время из будущего
-        if (reportedAt.Year < 2000 || reportedAt > now)
-            reportedAt = now;
-
-        _anchorPosition = timeline.Position - timeline.StartTime;
-        _anchorTime = reportedAt;
-
+        IsPlaying = session.IsPlaying;
         SyncPosition();
+        UpdateCanSeek();
+    }
+
+    private void ApplyTimeline(MediaSessionItem session)
+    {
+        Duration = session.Duration;
+        SyncPosition();
+        UpdateCanSeek();
     }
 
     /// <summary>
@@ -468,18 +511,6 @@ public sealed partial class Controller : ExtensionController
             }
         });
 
-    private async Task RunGuardedAsync(Func<Task> work)
-    {
-        try
-        {
-            await work();
-        }
-        catch (Exception ex)
-        {
-            Log.Warn("Music update failed", ex, throttleKey: "music-update");
-        }
-    }
-
     // Исключения SendAsync глотает сам, поэтому fire-and-forget безопасен
     public void Previous() => _ = SendAsync(s => s.TrySkipPreviousAsync());
 
@@ -491,30 +522,19 @@ public sealed partial class Controller : ExtensionController
 
     // Сессия могла закрыться между кликом и вызовом; исключение из async void-обработчика уронило бы приложение
     private async Task SendAsync(
-        Func<GlobalSystemMediaTransportControlsSession, IAsyncOperation<bool>> command)
+    Func<GlobalSystemMediaTransportControlsSession, IAsyncOperation<bool>> command)
     {
-        if (_session is not { } session)
+        if (_session?.Source is not { } source)
             return;
 
         try
         {
-            await command(session);
+            await command(source);
         }
         catch (Exception ex)
         {
             Log.Warn("Music command failed", ex, throttleKey: "music-command");
         }
-    }
-
-    private void DetachSession()
-    {
-        if (_session is null)
-            return;
-
-        _session.MediaPropertiesChanged -= OnMediaPropertiesChanged;
-        _session.PlaybackInfoChanged -= OnPlaybackInfoChanged;
-        _session.TimelinePropertiesChanged -= OnTimelinePropertiesChanged;
-        _session = null;
     }
 
     private void ClearState()
@@ -526,6 +546,8 @@ public sealed partial class Controller : ExtensionController
         Cover = null;
         Position = TimeSpan.Zero;
         Duration = TimeSpan.Zero;
+        _scrubbing = null;
+        CanSeek = false;
     }
 
     protected override void OnDispose()

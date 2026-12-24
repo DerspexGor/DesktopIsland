@@ -16,6 +16,16 @@ internal sealed class TrackSignals(IExtensionHost host)
     private string? _lastTrack;                 // Title + Artist последнего известного трека
     private bool _baselineReady;                // true после первой загрузки: до неё сигналов нет
     private DateTimeOffset _announceUntil;      // до этого момента Announce отправляет сигнал
+    private bool _silentNext;
+
+    /// <summary>true: следующий увиденный трек запоминается без сигнала (плеер переключил пользователь).</summary>
+    public void SilenceNext(bool silent)
+    {
+        _silentNext = silent;
+
+        if (silent)
+            _announceUntil = default;
+    }
 
     /// <summary>Первая загрузка завершена: дальше смена трека даёт сигнал.</summary>
     public void MarkBaselineReady() => _baselineReady = true;
@@ -24,7 +34,16 @@ internal sealed class TrackSignals(IExtensionHost host)
     public void Seen(string title, string artist)
     {
         string key = $"{title}\u0001{artist}";
-        if (key == _lastTrack)
+        bool isNewTrack = !string.Equals(_lastTrack, key, StringComparison.Ordinal);
+
+        if (_silentNext)
+        {
+            _silentNext = false;
+            _lastTrack = key;
+            return;
+        }
+
+        if (!isNewTrack)
             return;
 
         _lastTrack = key;

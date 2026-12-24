@@ -4,7 +4,9 @@ namespace DesktopIsland.Services;
 
 public sealed class AppSettings
 {
-    public int Version { get; set; } = 1;
+    public const int CurrentVersion = 1;
+
+    public int Version { get; set; } = CurrentVersion;
     public DockSettings Dock { get; set; } = new();
     public List<ExtensionSettings> Extensions { get; set; } = [];
 }

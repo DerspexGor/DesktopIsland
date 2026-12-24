@@ -7,6 +7,7 @@ public sealed class SettingsService
 {
     private static readonly string Dir = AppPaths.SettingsDirectory;
     private static readonly string FilePath = Path.Combine(Dir, "settings.json");
+    private bool _canSave = true;
 
     public AppSettings Current { get; }
 
@@ -17,7 +18,8 @@ public sealed class SettingsService
 
     public SettingsService(IEnumerable<string> extensionIds)
     {
-        Current = Load(out bool unreadable);
+        Current = Load(out bool unreadable, out bool incompatible);
+        _canSave = !incompatible;
 
         // Новые расширения дописываются в конец с настройками по умолчанию.
         // Неизвестные Id не удаляем: например, Playground есть только в DEBUG, а порядок терять не надо.
@@ -27,9 +29,8 @@ public sealed class SettingsService
                 Current.Extensions.Add(new ExtensionSettings { Id = id });
         }
 
-        // Файл не прочитался (но мог быть исправным): значения по умолчанию его не затирают,
-        // файл перезапишется при первом изменении настроек пользователем
-        if (!unreadable)
+        // Не перезаписываем недоступный или созданный более новой версией файл.
+        if (!unreadable && _canSave)
             Save();
     }
 
@@ -43,9 +44,10 @@ public sealed class SettingsService
         Changed?.Invoke();
     }
 
-    private static AppSettings Load(out bool unreadable)
+    private static AppSettings Load(out bool unreadable, out bool incompatible)
     {
         unreadable = false;
+        incompatible = false;
 
         try
         {
@@ -57,8 +59,22 @@ public sealed class SettingsService
                 SettingsJsonContext.Default.AppSettings
             ) ?? throw new JsonException("settings.json is empty");
 
+            if (settings.Version > AppSettings.CurrentVersion)
+            {
+                unreadable = true;
+                incompatible = true;
+                AppLog.Warn(
+                    $"Settings version {settings.Version} is newer than supported version {AppSettings.CurrentVersion}; " +
+                    "the file will be left untouched");
+                return new AppSettings();
+            }
+
+            if (settings.Version < AppSettings.CurrentVersion)
+                throw new JsonException($"Unsupported settings version {settings.Version}");
+
             settings.Dock ??= new DockSettings();
             settings.Extensions ??= [];
+            RemoveInvalidExtensionEntries(settings);
             return settings;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -79,21 +95,55 @@ public sealed class SettingsService
             }
             catch (Exception moveEx)
             {
-                AppLog.Warn("Couldn't move broken settings.json to .bak", moveEx);
+                unreadable = true;
+                AppLog.Warn("Couldn't move broken settings.json to .bak; the file will be left untouched", moveEx);
             }
 
             return new AppSettings();
         }
     }
 
+    private static void RemoveInvalidExtensionEntries(AppSettings settings)
+    {
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        var valid = new List<ExtensionSettings>(settings.Extensions.Count);
+        int removed = 0;
+
+        foreach (var entry in settings.Extensions)
+        {
+            if (entry is null || string.IsNullOrWhiteSpace(entry.Id) || !ids.Add(entry.Id))
+            {
+                removed++;
+                continue;
+            }
+
+            valid.Add(entry);
+        }
+
+        if (removed == 0)
+            return;
+
+        settings.Extensions = valid;
+        AppLog.Warn($"Removed {removed} invalid or duplicate extension settings entr{(removed == 1 ? "y" : "ies")}");
+    }
+
     private void Save()
     {
+        if (!_canSave)
+        {
+            SaveFailed?.Invoke(new InvalidOperationException(
+                $"Settings were created by a newer app version and cannot be saved by this version. " +
+                $"Supported settings version: {AppSettings.CurrentVersion}."));
+            return;
+        }
+
         try
         {
             Directory.CreateDirectory(Dir);
 
             // Пишем во временный файл и подменяем: обрыв посреди записи не портит рабочий
             string tmp = FilePath + ".tmp";
+            Current.Version = AppSettings.CurrentVersion;
             File.WriteAllText(tmp, JsonSerializer.Serialize(Current, SettingsJsonContext.Default.AppSettings));
             File.Move(tmp, FilePath, overwrite: true);
         }

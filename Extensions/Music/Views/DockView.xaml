@@ -6,6 +6,8 @@
     <Grid
         x:Name="LayoutRoot"
         ColumnSpacing="8"
+        Background="Transparent"
+        PointerWheelChanged="OnPointerWheelChanged"
         VerticalAlignment="Center">
 
         <VisualStateManager.VisualStateGroups>
@@ -102,6 +104,35 @@
                 <FontIcon Glyph="&#xE101;" FontSize="12" />
             </Button>
 
+            <!-- Переключатель плееров: только если их несколько -->
+            <StackPanel
+                Orientation="Horizontal"
+                Spacing="2"
+                Margin="4,0,0,0"
+                Visibility="{x:Bind Controller.HasMultipleSessions, Mode=OneWay}"
+                ToolTipService.ToolTip="{x:Bind Controller.SwitcherTooltip, Mode=OneWay}">
+
+                <TextBlock
+                    Text="{x:Bind Controller.SessionPosition, Mode=OneWay}"
+                    Style="{StaticResource SecondaryCaptionStyle}"
+                    FontSize="9"
+                    VerticalAlignment="Center" />
+
+                <StackPanel VerticalAlignment="Center">
+                    <Button
+                        Style="{StaticResource IconButtonStyle}"
+                        Width="18" Height="14" MinWidth="0" MinHeight="0"
+                        Click="{x:Bind Controller.SelectPreviousSession}">
+                        <FontIcon Glyph="&#xE70E;" FontSize="8" />
+                    </Button>
+                    <Button
+                        Style="{StaticResource IconButtonStyle}"
+                        Width="18" Height="14" MinWidth="0" MinHeight="0"
+                        Click="{x:Bind Controller.SelectNextSession}">
+                        <FontIcon Glyph="&#xE70D;" FontSize="8" />
+                    </Button>
+                </StackPanel>
+            </StackPanel>
         </StackPanel>
 
     </Grid>

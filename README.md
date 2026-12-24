@@ -126,5 +126,6 @@ folder and can open the app log.
 
 ## Settings location
 
-Settings are stored in `settings.json` in the app's local data folder. A broken file is moved to
-`settings.json.bak` and the app starts with defaults.# DesktopIsland
+Settings are stored in `settings.json` in the app's local data folder. A broken or unsupported older-version
+file is moved to `settings.json.bak` and the app starts with defaults. If the file was created by a newer app
+version, it is left untouched and settings changes cannot be saved until the app is updated.
