@@ -4,86 +4,117 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:local="using:DesktopIsland.Extensions.Music">
 
-    <Grid RowSpacing="12">
+    <Grid RowSpacing="8">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
-            <!-- заголовок -->
+            <!-- Header -->
+            <RowDefinition Height="*" />
+            <!-- Cover -->
             <RowDefinition Height="Auto" />
-            <!-- выбор плеера -->
-            <RowDefinition Height="*" MinHeight="72" />
-            <!-- обложка -->
+            <!-- Track info -->
             <RowDefinition Height="Auto" />
-            <!-- название/артист -->
-            <RowDefinition Height="Auto" />
-            <!-- таймлайн + кнопки -->
+            <!-- Timeline + controls -->
         </Grid.RowDefinitions>
 
-        <Grid>
-            <TextBlock Text="Music" Style="{StaticResource SubtitleTextBlockStyle}" />
-            <HyperlinkButton
-                Content="Auto"
+        <!-- Header -->
+        <Grid ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <TextBlock
+                Text="Music"
+                Style="{StaticResource SubtitleTextBlockStyle}"
+                VerticalAlignment="Center" />
+
+            <Button
+                Grid.Column="1"
                 HorizontalAlignment="Right"
-                Padding="4,0"
-                ToolTipService.ToolTip="Choose the player automatically"
-                Visibility="{x:Bind Controller.IsPinned, Mode=OneWay}"
-                Click="{x:Bind Controller.SelectAutomatically}" />
+                Height="32"
+                Padding="12,0"
+                CornerRadius="16"
+                Visibility="{x:Bind Controller.HasMultipleSessions, Mode=OneWay}">
+
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <TextBlock
+                        Text="{x:Bind Controller.ActiveSourceName, Mode=OneWay}"
+                        Style="{StaticResource CaptionTextBlockStyle}"
+                        TextTrimming="CharacterEllipsis"
+                        MaxLines="1" />
+
+                    <FontIcon
+                        Grid.Column="1"
+                        Glyph="&#xE70D;"
+                        FontSize="10" />
+                </Grid>
+
+                <Button.Flyout>
+                    <Flyout x:Name="PlayerFlyout" Placement="BottomEdgeAlignedRight">
+                        <StackPanel Width="220" Spacing="4" Margin="-8">
+
+                            <ListView
+                                MaxHeight="240"
+                                SelectionMode="Single"
+                                ItemsSource="{x:Bind Controller.Sessions, Mode=OneWay}"
+                                SelectedIndex="{x:Bind Controller.ActiveIndex, Mode=OneWay}"
+                                SelectionChanged="OnSessionSelected">
+
+                                <ListView.ItemTemplate>
+                                    <DataTemplate x:DataType="local:MediaSessionItem">
+                                        <Grid ColumnSpacing="10" Padding="0,6">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+
+                                            <FontIcon
+                                                Glyph="{x:Bind StateGlyph, Mode=OneWay}"
+                                                FontSize="11" />
+
+                                            <StackPanel Grid.Column="1">
+                                                <TextBlock
+                                                    Text="{x:Bind SourceName}"
+                                                    Style="{StaticResource CaptionTextBlockStyle}"
+                                                    FontWeight="SemiBold"
+                                                    TextTrimming="CharacterEllipsis"
+                                                    MaxLines="1" />
+
+                                                <TextBlock
+                                                    Text="{x:Bind Subtitle, Mode=OneWay}"
+                                                    Style="{StaticResource SecondaryCaptionStyle}"
+                                                    TextTrimming="CharacterEllipsis"
+                                                    MaxLines="1" />
+                                            </StackPanel>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListView.ItemTemplate>
+                            </ListView>
+
+                            <HyperlinkButton
+                                Content="Choose automatically"
+                                HorizontalAlignment="Center"
+                                Visibility="{x:Bind Controller.IsPinned, Mode=OneWay}"
+                                Click="{x:Bind Controller.SelectAutomatically}" />
+
+                        </StackPanel>
+                    </Flyout>
+                </Button.Flyout>
+            </Button>
         </Grid>
 
-        <!-- Player picker: только если плееров несколько -->
-        <ComboBox
-            Grid.Row="1"
-            HorizontalAlignment="Stretch"
-            MinHeight="52"
-            CornerRadius="10"
-            ItemsSource="{x:Bind Controller.Sessions, Mode=OneWay}"
-            SelectedIndex="{x:Bind Controller.ActiveIndex, Mode=OneWay}"
-            SelectionChanged="OnSessionSelected"
-            Visibility="{x:Bind Controller.HasMultipleSessions, Mode=OneWay}">
-
-            <ComboBox.ItemTemplate>
-                <DataTemplate x:DataType="local:MediaSessionItem">
-                    <Grid ColumnSpacing="10" Padding="0,6">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-
-                        <Border
-                            Width="28"
-                            Height="28"
-                            CornerRadius="14"
-                            VerticalAlignment="Center"
-                            Background="{ThemeResource ControlFillColorSecondaryBrush}">
-                            <FontIcon
-                                Glyph="{x:Bind StateGlyph, Mode=OneWay}"
-                                FontSize="11" />
-                        </Border>
-
-                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                            <TextBlock
-                                Text="{x:Bind SourceName}"
-                                Style="{StaticResource CaptionTextBlockStyle}"
-                                FontWeight="SemiBold"
-                                TextTrimming="CharacterEllipsis"
-                                MaxLines="1" />
-                            <TextBlock
-                                Text="{x:Bind Subtitle, Mode=OneWay}"
-                                Style="{StaticResource SecondaryCaptionStyle}"
-                                TextTrimming="CharacterEllipsis"
-                                MaxLines="1" />
-                        </StackPanel>
-                    </Grid>
-                </DataTemplate>
-            </ComboBox.ItemTemplate>
-        </ComboBox>
-
-        <!-- Cover: масштабируется под доступное место, всегда квадрат -->
+        <!-- Cover -->
         <Viewbox
-            Grid.Row="2"
+            Grid.Row="1"
             Stretch="Uniform"
             StretchDirection="DownOnly"
-            MaxWidth="240"
-            MaxHeight="240"
+            MaxWidth="200"
+            MaxHeight="200"
             HorizontalAlignment="Center"
             VerticalAlignment="Center">
 
@@ -92,6 +123,7 @@
                 Height="280"
                 CornerRadius="14"
                 Background="{ThemeResource ControlFillColorDefaultBrush}">
+
                 <Grid>
                     <FontIcon
                         Glyph="&#xE189;"
@@ -99,6 +131,7 @@
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                         HorizontalAlignment="Center"
                         VerticalAlignment="Center" />
+
                     <Border CornerRadius="14">
                         <Border.Background>
                             <ImageBrush
@@ -113,54 +146,64 @@
         </Viewbox>
 
         <!-- Track info -->
-        <StackPanel Grid.Row="3" Spacing="2">
+        <StackPanel Grid.Row="2" Height="44" Spacing="2">
             <TextBlock
                 Text="{x:Bind Controller.Title, Mode=OneWay}"
+                ToolTipService.ToolTip="{x:Bind Controller.Title, Mode=OneWay}"
                 Style="{StaticResource BodyStrongTextBlockStyle}"
                 FontSize="16"
-                TextWrapping="Wrap"
+                TextWrapping="NoWrap"
                 TextTrimming="CharacterEllipsis"
-                HorizontalAlignment="Center"
-                MaxLines="2" />
+                TextAlignment="Center"
+                MaxLines="1" />
+
             <TextBlock
                 Text="{x:Bind Controller.Artist, Mode=OneWay}"
+                ToolTipService.ToolTip="{x:Bind Controller.Artist, Mode=OneWay}"
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                 TextTrimming="CharacterEllipsis"
-                HorizontalAlignment="Center"
+                TextAlignment="Center"
                 MaxLines="1" />
         </StackPanel>
 
+
         <!-- Timeline + controls -->
-        <StackPanel Grid.Row="4" Spacing="8">
-            <Grid ColumnSpacing="8"
-                  Visibility="{x:Bind Controller.HasTimeline, Mode=OneWay}">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
+        <StackPanel Grid.Row="3" Spacing="8">
 
-                <TextBlock
-                    Text="{x:Bind Controller.PositionText, Mode=OneWay}"
-                    Style="{StaticResource SecondaryCaptionStyle}"
-                    VerticalAlignment="Center" />
+            <!-- Постоянная высота: кнопки не сдвигаются при отсутствии таймлайна -->
+            <Grid Height="32">
+                <Grid
+                    ColumnSpacing="8"
+                    Visibility="{x:Bind Controller.HasTimeline, Mode=OneWay}">
 
-                <Slider
-                    x:Name="SeekSlider"
-                    Grid.Column="1"
-                    Minimum="0"
-                    Maximum="{x:Bind Controller.DurationSeconds, Mode=OneWay}"
-                    Value="{x:Bind Controller.Progress, Mode=OneWay}"
-                    IsEnabled="{x:Bind Controller.CanSeek, Mode=OneWay}"
-                    IsThumbToolTipEnabled="False"
-                    IsTabStop="False"
-                    VerticalAlignment="Center" />
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
 
-                <TextBlock
-                    Grid.Column="2"
-                    Text="{x:Bind Controller.DurationText, Mode=OneWay}"
-                    Style="{StaticResource SecondaryCaptionStyle}"
-                    VerticalAlignment="Center" />
+                    <TextBlock
+                        Text="{x:Bind Controller.PositionText, Mode=OneWay}"
+                        Style="{StaticResource SecondaryCaptionStyle}"
+                        VerticalAlignment="Center" />
+
+                    <Slider
+                        x:Name="SeekSlider"
+                        Grid.Column="1"
+                        Minimum="0"
+                        Maximum="{x:Bind Controller.DurationSeconds, Mode=OneWay}"
+                        Value="{x:Bind Controller.Progress, Mode=OneWay}"
+                        IsEnabled="{x:Bind Controller.CanSeek, Mode=OneWay}"
+                        IsThumbToolTipEnabled="False"
+                        IsTabStop="False"
+                        VerticalAlignment="Center" />
+
+                    <TextBlock
+                        Grid.Column="2"
+                        Text="{x:Bind Controller.DurationText, Mode=OneWay}"
+                        Style="{StaticResource SecondaryCaptionStyle}"
+                        VerticalAlignment="Center" />
+                </Grid>
             </Grid>
 
             <StackPanel
@@ -178,9 +221,13 @@
                 <Button
                     Click="{x:Bind Controller.TogglePlayPause}"
                     IsEnabled="{x:Bind Controller.IsAvailable, Mode=OneWay}"
-                    Width="44" Height="44" Padding="0"
+                    Width="44"
+                    Height="44"
+                    Padding="0"
                     CornerRadius="22">
-                    <FontIcon Glyph="{x:Bind Controller.PlaybackGlyph, Mode=OneWay}" FontSize="18" />
+                    <FontIcon
+                        Glyph="{x:Bind Controller.PlaybackGlyph, Mode=OneWay}"
+                        FontSize="18" />
                 </Button>
 
                 <Button
@@ -196,6 +243,7 @@
                     IsEnabled="{x:Bind Controller.IsAvailable, Mode=OneWay}">
                     <FontIcon Glyph="&#xE71A;" FontSize="16" />
                 </Button>
+
             </StackPanel>
         </StackPanel>
     </Grid>

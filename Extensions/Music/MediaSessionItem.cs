@@ -78,9 +78,6 @@ public sealed partial class MediaSessionItem : ObservableBase, IDisposable
         return id.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? id[..^4] : id;
     }
 
-    /// <summary>Нужна ли обложка: грузим только для тех, кого показываем.</summary>
-    public bool WantsCover { get; set; }
-
     /// <summary>Воспроизведение началось уже после первого чтения.</summary>
     public event Action? Started;
 
@@ -214,9 +211,6 @@ public sealed partial class MediaSessionItem : ObservableBase, IDisposable
             Artist = artist;
             HasTitle = hasTitle;
             MetadataChanged?.Invoke();
-
-            if (!WantsCover)
-                return;
 
             for (int attempt = 0; ; attempt++)
             {

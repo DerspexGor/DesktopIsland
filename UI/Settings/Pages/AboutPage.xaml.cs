@@ -1,6 +1,7 @@
 ﻿using DesktopIsland.Services;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media.Imaging;
 
 namespace DesktopIsland.UI;
 
@@ -21,7 +22,13 @@ public sealed partial class AboutPage : UserControl
     /// <summary>Лог приложения и по одному логу на каждое созданное расширение (включая выключенные и упавшие).</summary>
     public IReadOnlyList<LogEntry> Logs { get; } = BuildLogs();
 
-    public AboutPage() => InitializeComponent();
+    public AboutPage()
+    {
+        InitializeComponent();
+
+        AppLogo.Source = new BitmapImage(new Uri(
+            Path.Combine(AppContext.BaseDirectory, "Assets", "Square44x44Logo.scale-200.png")));
+    }
 
     private static List<LogEntry> BuildLogs()
     {

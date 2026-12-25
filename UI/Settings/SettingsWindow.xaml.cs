@@ -10,7 +10,7 @@ public sealed partial class SettingsWindow : Window
     {
         InitializeComponent();
 
-        AppWindow.SetIcon("Assets/AppIcon.ico");
+        AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"));
 
         AppWindow.MoveAndResize(WindowHelper.GetCenteredRect(this, 960, 680));
         Navigation.SelectedItem = Navigation.MenuItems[0];

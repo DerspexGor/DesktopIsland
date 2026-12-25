@@ -16,9 +16,9 @@
                 </Grid.ColumnDefinitions>
 
                 <Image
+                    x:Name="AppLogo"
                     Width="48"
-                    Height="48"
-                    Source="ms-appx:///Assets/Square44x44Logo.scale-200.png" />
+                    Height="48" />
 
                 <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
                     <TextBlock

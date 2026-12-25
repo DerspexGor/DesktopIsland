@@ -2,7 +2,6 @@
 using H.NotifyIcon.Core;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Media.Imaging;
 using System.Windows.Input;
 
 namespace DesktopIsland.Services;
@@ -25,9 +24,7 @@ public sealed partial class TrayIconService : IDisposable
         {
             Visibility = Visibility.Visible,
             ToolTipText = "DesktopIsland",
-            IconSource = new BitmapImage(
-                new Uri("ms-appx:///Assets/AppIcon.ico")
-            ),
+            Icon = new System.Drawing.Icon(Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico")),
             ContextFlyout = CreateContextMenu(),
             MenuActivation = PopupActivationMode.LeftOrRightClick
         };
@@ -84,7 +81,10 @@ public sealed partial class TrayIconService : IDisposable
 
     private sealed partial class RelayCommand(Action execute) : ICommand
     {
-        public event EventHandler? CanExecuteChanged;
+        public event EventHandler? CanExecuteChanged {
+            add { }
+            remove { }
+        }
 
         public bool CanExecute(object? parameter) => true;
 

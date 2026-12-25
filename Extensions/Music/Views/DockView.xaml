@@ -12,19 +12,21 @@
 
         <VisualStateManager.VisualStateGroups>
             <VisualStateGroup>
-
-                <!-- Normal layout -->
                 <VisualState x:Name="Normal" />
 
-                <!-- Compact layout -->
                 <VisualState x:Name="Compact">
                     <VisualState.Setters>
-                        <Setter Target="Cover.Width" Value="20" />
-                        <Setter Target="Cover.Height" Value="20" />
+                        <Setter Target="Front.Width" Value="20" />
+                        <Setter Target="Front.Height" Value="20" />
+                        <Setter Target="Back1.Width" Value="17" />
+                        <Setter Target="Back1.Height" Value="17" />
+                        <Setter Target="Back1.Margin" Value="6,0,0,0" />
+                        <Setter Target="Back2.Width" Value="14" />
+                        <Setter Target="Back2.Height" Value="14" />
+                        <Setter Target="Back2.Margin" Value="12,0,0,0" />
                         <Setter Target="ArtistText.Visibility" Value="Collapsed" />
                     </VisualState.Setters>
                 </VisualState>
-
             </VisualStateGroup>
         </VisualStateManager.VisualStateGroups>
 
@@ -34,47 +36,87 @@
             <ColumnDefinition Width="Auto" />
         </Grid.ColumnDefinitions>
 
-        <!-- Cover -->
-        <Border
-            x:Name="Cover"
-            Width="32"
-            Height="32"
-            CornerRadius="6"
-            Background="{ThemeResource ControlFillColorDefaultBrush}">
+        <!-- Стопка обложек: порядок в XAML = порядок по глубине -->
+        <Grid VerticalAlignment="Center">
 
-            <Border CornerRadius="6">
-                <Border.Background>
-                    <ImageBrush
-                        ImageSource="{x:Bind Controller.Cover, Mode=OneWay}"
-                        Stretch="UniformToFill"
-                        AlignmentX="Center"
-                        AlignmentY="Center" />
-                </Border.Background>
+            <Border
+                x:Name="Back2"
+                Width="24" Height="24" Margin="20,0,0,0"
+                HorizontalAlignment="Left" VerticalAlignment="Center"
+                CornerRadius="5"
+                Background="{ThemeResource SolidBackgroundFillColorTertiaryBrush}"
+                RenderTransformOrigin="0,0.5"
+                Visibility="{x:Bind Controller.HasThirdSession, Mode=OneWay}">
+                <Border.RenderTransform>
+                    <CompositeTransform x:Name="Back2Transform" />
+                </Border.RenderTransform>
+
+                <Border x:Name="Back2Image" CornerRadius="5" Opacity="0.35">
+                    <Border.Background>
+                        <ImageBrush
+                            ImageSource="{x:Bind Controller.SecondNextCover, Mode=OneWay}"
+                            Stretch="UniformToFill" />
+                    </Border.Background>
+                </Border>
             </Border>
-        </Border>
 
-        <!-- Track information -->
-        <StackPanel
-            Grid.Column="1"
-            VerticalAlignment="Center">
+            <Border
+                x:Name="Back1"
+                Width="28" Height="28" Margin="10,0,0,0"
+                HorizontalAlignment="Left" VerticalAlignment="Center"
+                CornerRadius="5"
+                Background="{ThemeResource SolidBackgroundFillColorTertiaryBrush}"
+                RenderTransformOrigin="0,0.5"
+                Visibility="{x:Bind Controller.HasMultipleSessions, Mode=OneWay}">
+                <Border.RenderTransform>
+                    <CompositeTransform x:Name="Back1Transform" />
+                </Border.RenderTransform>
 
+                <Border x:Name="Back1Image" CornerRadius="5" Opacity="0.6">
+                    <Border.Background>
+                        <ImageBrush
+                            ImageSource="{x:Bind Controller.NextCover, Mode=OneWay}"
+                            Stretch="UniformToFill" />
+                    </Border.Background>
+                </Border>
+            </Border>
+
+            <Border
+                x:Name="Front"
+                Width="32" Height="32"
+                HorizontalAlignment="Left" VerticalAlignment="Center"
+                CornerRadius="6"
+                Background="{ThemeResource SolidBackgroundFillColorTertiaryBrush}">
+                <Border.RenderTransform>
+                    <CompositeTransform x:Name="FrontTransform" />
+                </Border.RenderTransform>
+
+                <Border CornerRadius="6">
+                    <Border.Background>
+                        <ImageBrush
+                            ImageSource="{x:Bind Controller.Cover, Mode=OneWay}"
+                            Stretch="UniformToFill" />
+                    </Border.Background>
+                </Border>
+            </Border>
+        </Grid>
+
+        <!-- Текст: не двигается, только гаснет и проявляется -->
+        <StackPanel x:Name="TrackText" Grid.Column="1" VerticalAlignment="Center">
             <TextBlock
                 Text="{x:Bind Controller.Title, Mode=OneWay}"
                 Style="{StaticResource CaptionTextBlockStyle}"
                 FontWeight="SemiBold"
                 TextTrimming="CharacterEllipsis"
                 MaxLines="1" />
-
             <TextBlock
                 x:Name="ArtistText"
                 Text="{x:Bind Controller.Artist, Mode=OneWay}"
                 Style="{StaticResource SecondaryCaptionStyle}"
                 TextTrimming="CharacterEllipsis"
                 MaxLines="1" />
-
         </StackPanel>
 
-        <!-- Controls -->
         <StackPanel
             Grid.Column="2"
             Orientation="Horizontal"
@@ -92,9 +134,7 @@
                 Style="{StaticResource IconButtonStyle}"
                 Click="{x:Bind Controller.TogglePlayPause}"
                 IsEnabled="{x:Bind Controller.IsAvailable, Mode=OneWay}">
-                <FontIcon
-                    Glyph="{x:Bind Controller.PlaybackGlyph, Mode=OneWay}"
-                    FontSize="12" />
+                <FontIcon Glyph="{x:Bind Controller.PlaybackGlyph, Mode=OneWay}" FontSize="12" />
             </Button>
 
             <Button
@@ -104,36 +144,13 @@
                 <FontIcon Glyph="&#xE101;" FontSize="12" />
             </Button>
 
-            <!-- Переключатель плееров: только если их несколько -->
-            <StackPanel
-                Orientation="Horizontal"
-                Spacing="2"
-                Margin="4,0,0,0"
+            <Button
+                Style="{StaticResource IconButtonStyle}"
+                Click="OnNextSessionClick"
                 Visibility="{x:Bind Controller.HasMultipleSessions, Mode=OneWay}"
                 ToolTipService.ToolTip="{x:Bind Controller.SwitcherTooltip, Mode=OneWay}">
-
-                <TextBlock
-                    Text="{x:Bind Controller.SessionPosition, Mode=OneWay}"
-                    Style="{StaticResource SecondaryCaptionStyle}"
-                    FontSize="9"
-                    VerticalAlignment="Center" />
-
-                <StackPanel VerticalAlignment="Center">
-                    <Button
-                        Style="{StaticResource IconButtonStyle}"
-                        Width="18" Height="14" MinWidth="0" MinHeight="0"
-                        Click="{x:Bind Controller.SelectPreviousSession}">
-                        <FontIcon Glyph="&#xE70E;" FontSize="8" />
-                    </Button>
-                    <Button
-                        Style="{StaticResource IconButtonStyle}"
-                        Width="18" Height="14" MinWidth="0" MinHeight="0"
-                        Click="{x:Bind Controller.SelectNextSession}">
-                        <FontIcon Glyph="&#xE70D;" FontSize="8" />
-                    </Button>
-                </StackPanel>
-            </StackPanel>
+                <FontIcon Glyph="&#xE8AB;" FontSize="12" />
+            </Button>
         </StackPanel>
-
     </Grid>
 </UserControl>

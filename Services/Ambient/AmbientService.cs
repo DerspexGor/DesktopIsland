@@ -162,7 +162,8 @@ public sealed class AmbientService : IDisposable
 
     private void Recompute()
     {
-        var next = _activeExtensions().FirstOrDefault(e => _entries[e].Active);
+        var next = _activeExtensions()
+            .FirstOrDefault(e => _entries[e].Active && _settings.For(e.Id).ShowInDock);
 
         if (ReferenceEquals(next, Current))
             return;

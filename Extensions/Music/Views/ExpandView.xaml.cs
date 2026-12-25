@@ -27,7 +27,10 @@ public sealed partial class ExpandView : UserControl
     private void OnSessionSelected(object sender, SelectionChangedEventArgs e)
     {
         // Программная установка выбирает уже активный плеер: реагируем только на выбор пользователя
-        if (sender is ComboBox { SelectedItem: MediaSessionItem { IsActive: false } session })
+        if (sender is ListView { SelectedItem: MediaSessionItem { IsActive: false } session })
+        {
             Controller.SelectSession(session);
+            PlayerFlyout.Hide();
+        }
     }
 }

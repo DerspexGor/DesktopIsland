@@ -79,6 +79,7 @@ public sealed partial class ExtensionsPage : UserControl
             row.Apply(
                 extensionSettings.Enabled,
                 extensionSettings.Signals,
+                extensionSettings.ShowInDock,
                 ReferenceEquals(row.Extension, ambient),
                 App.Instance.Runtime.GetFailure(row.Extension));
         }
@@ -194,6 +195,19 @@ public sealed partial class ExtensionsPage : UserControl
             return;
 
         Change(row, s => s.Signals = toggle.IsOn);
+    }
+
+    private void OnShowInDockToggled(
+        object sender,
+        RoutedEventArgs e)
+    {
+        if (sender is not ToggleSwitch
+            {
+                DataContext: ExtensionRow row
+            } toggle || toggle.IsOn == row.ShowInDock)
+            return;
+
+        Change(row, s => s.ShowInDock = toggle.IsOn);
     }
 
     private static void Change(

@@ -27,6 +27,17 @@ public sealed partial class ExtensionRow(IExtension extension) : ObservableBase
         private set => SetProperty(ref _signals, value);
     }
 
+    private bool _showInDock;
+    public bool ShowInDock
+    {
+        get => _showInDock;
+        private set
+        {
+            if (SetProperty(ref _showInDock, value))
+                OnPropertyChanged(nameof(IsAmbientAvailable));
+        }
+    }
+
     private bool _isAmbient;
     public bool IsAmbient
     {
@@ -39,9 +50,8 @@ public sealed partial class ExtensionRow(IExtension extension) : ObservableBase
     }
 
     public bool SupportsAmbient => Extension.SupportsAmbient;
-
-    /// <summary>Умеет Ambient, но сейчас не в Dock.</summary>
-    public bool IsAmbientAvailable => SupportsAmbient && !IsAmbient;
+    /// <summary>Умеет Ambient и разрешено в Dock, но сейчас не там.</summary>
+    public bool IsAmbientAvailable => SupportsAmbient && ShowInDock && !IsAmbient;
 
     private bool _isExpanded;
     public bool IsExpanded
@@ -124,11 +134,12 @@ public sealed partial class ExtensionRow(IExtension extension) : ObservableBase
     public string ExpandGlyph =>
         IsExpanded ? "\uE70E" : "\uE70D";
 
-    public void Apply(bool enabled, bool signals, bool isAmbient, ExtensionFailure? failure)
+    public void Apply(bool enabled, bool signals, bool showInDock, bool isAmbient, ExtensionFailure? failure)
     {
         Enabled = enabled;
         Signals = signals;
         IsAmbient = isAmbient;
+        ShowInDock = showInDock;
 
         FailureTitle = failure is null ? "" : $"Failed in {failure.Where} at {failure.Time:HH:mm:ss}";
         FailureMessage = failure?.Message ?? "";

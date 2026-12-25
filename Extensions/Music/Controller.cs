@@ -83,6 +83,20 @@ public sealed partial class Controller : ExtensionController
     public int ActiveIndex => _session is null ? -1 : _sessions.IndexOf(_session);
     public bool HasMultipleSessions => _sessions.Count > 1;
     public bool IsPinned => _pinned;
+    public BitmapImage? NextCover => CoverBehind(1);
+    public BitmapImage? SecondNextCover => CoverBehind(2);
+    public bool HasThirdSession => _sessions.Count > 2;
+
+    private BitmapImage? CoverBehind(int offset) =>
+        _session is not null && offset < _sessions.Count
+            ? _sessions[(ActiveIndex + offset) % _sessions.Count].Cover
+            : null;
+
+    private void NotifyStack()
+    {
+        OnPropertyChanged(nameof(NextCover));
+        OnPropertyChanged(nameof(SecondNextCover));
+    }
     public string ActiveSourceName => _session?.SourceName ?? "";
     public string SessionPosition => $"{ActiveIndex + 1}/{SessionCount}";
     public string SwitcherTooltip => $"{ActiveSourceName} · {SessionPosition}";
@@ -169,6 +183,8 @@ public sealed partial class Controller : ExtensionController
         OnPropertyChanged(nameof(ActiveSourceName));
         OnPropertyChanged(nameof(SessionPosition));
         OnPropertyChanged(nameof(SwitcherTooltip));
+        OnPropertyChanged(nameof(HasThirdSession));
+        NotifyStack();
     }
 
     public bool IsPlaying
@@ -406,7 +422,11 @@ public sealed partial class Controller : ExtensionController
         var session = new MediaSessionItem(source, Post, Log);
         bool IsActive() => ReferenceEquals(_session, session);
 
-        session.MetadataChanged += () => { if (IsActive()) ApplyMetadata(session); };
+        session.MetadataChanged += () =>
+        {
+            if (IsActive()) ApplyMetadata(session);
+            else NotifyStack();
+        };
         session.PlaybackChanged += () => { if (IsActive()) ApplyPlayback(session); };
         session.TimelineChanged += () => { if (IsActive()) ApplyTimeline(session); };
         session.TrackReady += () =>
@@ -441,11 +461,7 @@ public sealed partial class Controller : ExtensionController
         if (ReferenceEquals(_session, session))
             return;
 
-        if (_session is not null)
-        {
-            _session.WantsCover = false;
-            _session.IsActive = false;
-        }
+        _session?.IsActive = false;
 
         _session = session;
 
@@ -462,7 +478,11 @@ public sealed partial class Controller : ExtensionController
         ApplyTimeline(session);
 
         _signals?.SilenceNext(byUser);
-        session.WantsCover = true;
+
+        // Уже загруженные название и обложку показываем сразу, чтобы стопка не мигала
+        if (session.HasTitle)
+            ApplyMetadata(session);
+
         _activeLoad = session.LoadMetadataAsync();
     }
 

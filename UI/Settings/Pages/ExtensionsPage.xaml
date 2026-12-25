@@ -294,6 +294,34 @@
 
                                     </StackPanel>
 
+                                    <!-- Dock -->
+                                    <Grid
+                                        ColumnSpacing="16"
+                                        Visibility="{x:Bind SupportsAmbient}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+
+                                        <StackPanel Spacing="2" VerticalAlignment="Center">
+                                            <TextBlock Text="Show in Dock" />
+                                            <TextBlock
+                                                Text="When off, it stays in Expand. With Hide Dock when idle on, an empty Dock hides and Expand can't be opened."
+                                                Style="{StaticResource SecondaryCaptionStyle}"
+                                                TextWrapping="Wrap" />
+                                        </StackPanel>
+
+                                        <ToggleSwitch
+                                            Grid.Column="1"
+                                            MinWidth="0"
+                                            OnContent=""
+                                            OffContent=""
+                                            VerticalAlignment="Center"
+                                            IsOn="{x:Bind ShowInDock, Mode=OneWay}"
+                                            IsEnabled="{x:Bind Enabled, Mode=OneWay}"
+                                            Toggled="OnShowInDockToggled" />
+                                    </Grid>
+
                                     <Grid ColumnSpacing="16">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*" />

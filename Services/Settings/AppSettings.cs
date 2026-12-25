@@ -21,6 +21,7 @@ public sealed class ExtensionSettings
     public string Id { get; set; } = "";
     public bool Enabled { get; set; } = true;
     public bool Signals { get; set; } = true;
+    public bool ShowInDock { get; set; } = true;
 }
 
 // Source generator вместо рефлексии: JSON не зависит от trimming/AOT
