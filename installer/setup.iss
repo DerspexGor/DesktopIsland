@@ -10,6 +10,7 @@ MinVersion=10.0.17763
 DisableProgramGroupPage=yes
 OutputDir=..\artifacts
 OutputBaseFilename=DesktopIsland-Setup-0.1.0
+AppMutex=DesktopIsland.SingleInstance
 
 [Files]
 Source: "..\publish\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion

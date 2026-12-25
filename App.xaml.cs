@@ -10,6 +10,7 @@ public partial class App : Application
     private DispatcherQueue _ui = null!;
 
     public static App Instance { get; private set; } = null!;
+    private static Mutex? _instanceMutex;
 
     /// <summary>Все созданные расширения (включая отключённые и упавшие). Заполняется в OnLaunched.</summary>
     public IReadOnlyList<IExtension> Extensions { get; private set; } = [];
@@ -39,6 +40,13 @@ public partial class App : Application
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
+        _instanceMutex = new Mutex(true, "DesktopIsland.SingleInstance", out bool isFirst);
+        if (!isFirst)
+        {
+            Exit();
+            return;
+        }
+
         AppLog.SessionStart();
         _ui = DispatcherQueue.GetForCurrentThread();
 
