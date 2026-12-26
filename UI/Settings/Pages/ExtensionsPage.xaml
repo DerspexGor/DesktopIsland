@@ -2,6 +2,7 @@
     x:Class="DesktopIsland.UI.ExtensionsPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ui="using:DesktopIsland.UI"
     xmlns:local="using:DesktopIsland.UI"
     Loaded="OnLoaded"
     Unloaded="OnUnloaded">
@@ -123,10 +124,11 @@
                                     Toggled="OnEnabledToggled" />
 
                                 <!-- Extension icon -->
-                                <FontIcon
+                                <ui:ExtensionIcon
                                     Grid.Column="1"
+                                    IconPath="{x:Bind Extension.IconPath}"
                                     Glyph="{x:Bind Icon}"
-                                    FontSize="20"
+                                    Width="20" Height="20"
                                     VerticalAlignment="Center"
                                     Opacity="{x:Bind NameOpacity, Mode=OneWay}" />
 
@@ -138,16 +140,11 @@
                                     VerticalAlignment="Center"
                                     Opacity="{x:Bind NameOpacity, Mode=OneWay}">
 
-                                    <StackPanel Spacing="2">
+                                    <StackPanel Spacing="2" VerticalAlignment="Center">
                                         <TextBlock
                                             Text="{x:Bind Name}"
-                                            FontSize="16"
+                                            FontSize="15"
                                             FontWeight="SemiBold" />
-
-                                        <TextBlock
-                                            Text="{x:Bind Extension.Id}"
-                                            FontSize="12"
-                                            Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                     </StackPanel>
 
                                     <Border

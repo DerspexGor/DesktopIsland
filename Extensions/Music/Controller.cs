@@ -97,6 +97,8 @@ public sealed partial class Controller : ExtensionController
         OnPropertyChanged(nameof(NextCover));
         OnPropertyChanged(nameof(SecondNextCover));
     }
+    public MediaSessionItem? ActiveSession => _session;
+
     public string ActiveSourceName => _session?.SourceName ?? "";
     public string SessionPosition => $"{ActiveIndex + 1}/{SessionCount}";
     public string SwitcherTooltip => $"{ActiveSourceName} · {SessionPosition}";
@@ -176,6 +178,7 @@ public sealed partial class Controller : ExtensionController
     private void NotifySelection()
     {
         OnPropertyChanged(nameof(Sessions));
+        OnPropertyChanged(nameof(ActiveSession));
         OnPropertyChanged(nameof(SessionCount));
         OnPropertyChanged(nameof(ActiveIndex));
         OnPropertyChanged(nameof(HasMultipleSessions));

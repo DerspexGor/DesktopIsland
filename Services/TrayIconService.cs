@@ -23,6 +23,7 @@ public sealed partial class TrayIconService : IDisposable
         _taskbarIcon = new TaskbarIcon
         {
             Visibility = Visibility.Visible,
+            ContextMenuMode = ContextMenuMode.SecondWindow,
             ToolTipText = "DesktopIsland",
             Icon = new System.Drawing.Icon(Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico")),
             ContextFlyout = CreateContextMenu(),
@@ -40,6 +41,7 @@ public sealed partial class TrayIconService : IDisposable
     {
         return new MenuFlyout
         {
+            AreOpenCloseAnimationsEnabled = false,
             Items =
             {
                 _dockVisibilityItem,
@@ -47,6 +49,7 @@ public sealed partial class TrayIconService : IDisposable
                 new MenuFlyoutItem
                 {
                     Text = "Settings",
+                    Icon = new FontIcon { Glyph = "\uE713" },
                     Command = new RelayCommand(
                         () => App.Instance.WindowManager.ShowSettings()
                     )
@@ -57,6 +60,7 @@ public sealed partial class TrayIconService : IDisposable
                 new MenuFlyoutItem
                 {
                     Text = "Exit",
+                    Icon = new FontIcon { Glyph = "\uE7E8" },
                     Command = new RelayCommand(
                         () => App.Instance.Shutdown()
                     )
@@ -67,10 +71,10 @@ public sealed partial class TrayIconService : IDisposable
 
     private void UpdateDockMenuItem()
     {
-        _dockVisibilityItem.Text =
-            App.Instance.WindowManager.IsManuallyHidden
-                ? "Show Dock"
-                : "Hide Dock";
+        bool hidden = App.Instance.WindowManager.IsManuallyHidden;
+
+        _dockVisibilityItem.Text = hidden ? "Show Dock" : "Hide Dock";
+        _dockVisibilityItem.Icon = new FontIcon { Glyph = hidden ? "\uE7B3" : "\uED1A" };
     }
 
     public void Dispose()

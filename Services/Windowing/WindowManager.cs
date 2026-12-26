@@ -243,6 +243,7 @@ public sealed partial class WindowManager
         ExpandStateChanged?.Invoke();
 
         window.Activate();
+        WindowHelper.BringToForeground(window);
     }
 
     public void HideExpand()

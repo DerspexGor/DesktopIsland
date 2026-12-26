@@ -8,6 +8,9 @@ public interface IExtension
     string Name { get; }
     string Icon { get; }
 
+    /// <summary>SVG-иконка, путь от папки приложения. null или нет файла: показывается глиф Icon.</summary>
+    string? IconPath => null;
+
     /// <summary>Расширение умеет показывать Ambient в Dock (есть CreateDockView). Статическое, в отличие от HasAmbient.</summary>
     bool SupportsAmbient => false;
 

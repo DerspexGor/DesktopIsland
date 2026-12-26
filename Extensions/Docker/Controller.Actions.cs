@@ -60,6 +60,23 @@ public sealed partial class Controller
             ct => StartOrStopAsync(item, stop, ct));
     }
 
+    public Task RestartContainerAsync(ContainerItem item)
+    {
+        if (item.IsBusy || !item.IsRunning)
+            return Task.CompletedTask;
+
+        return RunActionAsync(
+            $"Restart container '{item.FullName}'",
+            [item],
+            project: null,
+            ct =>
+            {
+                var docker = _docker ?? throw new InvalidOperationException("Docker engine is not connected");
+                _signals?.ExpectStop(item.Id);     // остановка при перезапуске не авария
+                return docker.RestartAsync(item.Id, ct);
+            });
+    }
+
     /// <summary>Если всё запущено, останавливает всё. Иначе запускает остановленные.</summary>
     public Task ToggleProjectAsync(ProjectItem project)
     {

@@ -2,7 +2,28 @@
     x:Class="DesktopIsland.Extensions.Docker.ExpandView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ui="using:DesktopIsland.UI"
     xmlns:local="using:DesktopIsland.Extensions.Docker">
+
+    <UserControl.Resources>
+        <!-- Группа: заголовок светлее карточки, содержимое посередине между ними -->
+        <ResourceDictionary>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Default">
+                    <SolidColorBrush x:Key="ExpanderHeaderBackground" Color="#14FFFFFF" />
+                    <SolidColorBrush x:Key="ExpanderContentBackground" Color="#0AFFFFFF" />
+                    <SolidColorBrush x:Key="ExpanderHeaderBorderBrush" Color="Transparent" />
+                    <SolidColorBrush x:Key="ExpanderContentBorderBrush" Color="Transparent" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="ExpanderHeaderBackground" Color="#12000000" />
+                    <SolidColorBrush x:Key="ExpanderContentBackground" Color="#09000000" />
+                    <SolidColorBrush x:Key="ExpanderHeaderBorderBrush" Color="Transparent" />
+                    <SolidColorBrush x:Key="ExpanderContentBorderBrush" Color="Transparent" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
 
     <Grid RowSpacing="12">
         <Grid.RowDefinitions>
@@ -17,8 +38,8 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
 
-            <StackPanel Spacing="2">
-                <TextBlock Text="Docker" Style="{StaticResource SubtitleTextBlockStyle}" />
+            <StackPanel VerticalAlignment="Center">
+                <TextBlock Text="Docker" FontSize="16" FontWeight="SemiBold" />
                 <TextBlock
                     Text="{x:Bind Controller.StatusText, Mode=OneWay}"
                     ToolTipService.ToolTip="{x:Bind Controller.ContextTooltip, Mode=OneWay}"
@@ -46,7 +67,7 @@
                     Visibility="{x:Bind Controller.ShowStop, Mode=OneWay}"
                     ToolTipService.ToolTip="Stop Docker Desktop">
 
-                    <FontIcon Glyph="&#xE71A;" FontSize="14" />
+                    <FontIcon Glyph="&#xE7E8;" FontSize="14" />
                     <Button.Flyout>
                         <Flyout x:Name="StopFlyout">
                             <StackPanel Spacing="8" MaxWidth="220">
@@ -69,8 +90,10 @@
             HorizontalAlignment="Center"
             Visibility="{x:Bind Controller.IsUnavailable, Mode=OneWay}">
 
-            <FontIcon
-                Glyph="&#xE7B8;" FontSize="48"
+            <ui:ExtensionIcon
+                IconPath="Extensions/Docker/Assets/icon.svg"
+                Glyph="&#xE7B8;" Width="48" Height="48"
+                HorizontalAlignment="Center"
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
             <TextBlock
                 Text="{x:Bind Controller.StatusText, Mode=OneWay}"
@@ -97,8 +120,10 @@
             HorizontalAlignment="Center"
             Visibility="{x:Bind Controller.IsCliMissing, Mode=OneWay}">
             
-            <FontIcon
-                Glyph="&#xE7B8;" FontSize="48"
+            <ui:ExtensionIcon
+                IconPath="Extensions/Docker/Assets/icon.svg"
+                Glyph="&#xE7B8;" Width="48" Height="48"
+                HorizontalAlignment="Center"
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
             <TextBlock
                 Text="Docker CLI not installed"
@@ -118,6 +143,19 @@
             VerticalScrollBarVisibility="Auto"
             HorizontalScrollBarVisibility="Disabled"
             Visibility="{x:Bind Controller.IsRunning, Mode=OneWay}">
+
+            <ScrollViewer.Resources>
+                <!-- Кнопки в списке: приглушённые, при наведении янтарные -->
+                <SolidColorBrush x:Key="ButtonBackground" Color="Transparent" />
+                <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#26E09200" />
+                <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#40E09200" />
+                <SolidColorBrush x:Key="ButtonBorderBrush" Color="Transparent" />
+                <SolidColorBrush x:Key="ButtonBorderBrushPointerOver" Color="Transparent" />
+                <SolidColorBrush x:Key="ButtonBorderBrushPressed" Color="Transparent" />
+                <StaticResource x:Key="ButtonForeground" ResourceKey="TextFillColorSecondaryBrush" />
+                <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="#FFE09200" />
+                <SolidColorBrush x:Key="ButtonForegroundPressed" Color="#FFE09200" />
+            </ScrollViewer.Resources>
 
             <ItemsControl ItemsSource="{x:Bind Controller.Projects}">
                 <ItemsControl.ItemsPanel>
@@ -154,27 +192,40 @@
                                         Style="{StaticResource SecondaryCaptionStyle}"
                                         VerticalAlignment="Center" />
 
-                                    <Button
-                                        Grid.Column="2"
-                                        Style="{StaticResource IconButtonStyle}"
-                                        Click="OnProjectToggleClick"
-                                        IsEnabled="{x:Bind IsIdle, Mode=OneWay}"
-                                        ToolTipService.ToolTip="{x:Bind GroupTooltip, Mode=OneWay}">
-                                        
-                                        <FontIcon Glyph="{x:Bind GroupGlyph, Mode=OneWay}" FontSize="12" />
-                                    </Button>
+                                    <Grid Grid.Column="2" Width="28" Height="28" VerticalAlignment="Center">
+                                        <ProgressRing
+                                            Width="16" Height="16"
+                                            MinWidth="16" MinHeight="16"
+                                            IsActive="{x:Bind IsBusy, Mode=OneWay}"
+                                            Visibility="{x:Bind IsBusy, Mode=OneWay}" />
+                                        <Button
+                                            Width="28" Height="28" Padding="0"
+                                            Click="OnProjectToggleClick"
+                                            Visibility="{x:Bind IsIdle, Mode=OneWay}"
+                                            ToolTipService.ToolTip="{x:Bind GroupTooltip, Mode=OneWay}">
+                                            <Grid>
+                                                <FontIcon Glyph="&#xEA3A;" FontSize="18" />
+                                                <FontIcon Glyph="{x:Bind GroupGlyph, Mode=OneWay}" FontSize="7" />
+                                            </Grid>
+                                        </Button>
+                                    </Grid>
                                 </Grid>
                             </Expander.Header>
 
-                            <ItemsControl ItemsSource="{x:Bind Containers}">
+                            <ItemsControl ItemsSource="{x:Bind Containers}" Margin="0,0,8,0">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate x:DataType="local:ContainerItem">
-                                        <Grid ColumnSpacing="8" MinHeight="40">
+                                        <Grid
+                                            ColumnSpacing="8"
+                                            MinHeight="40"
+                                            Background="Transparent"
+                                            PointerEntered="OnRowPointerEntered"
+                                            PointerExited="OnRowPointerExited">
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="Auto" />
                                                 <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="Auto" />
-                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="56" />
+                                                <ColumnDefinition Width="28" />
                                             </Grid.ColumnDefinitions>
 
                                             <Ellipse
@@ -185,38 +236,62 @@
                                             <StackPanel
                                                 Grid.Column="1"
                                                 VerticalAlignment="Center"
-                                                ToolTipService.ToolTip="{x:Bind FullName, Mode=OneWay}">
+                                                ToolTipService.ToolTip="{x:Bind Details, Mode=OneWay}">
                                                 <TextBlock
                                                     Text="{x:Bind Name, Mode=OneWay}"
+                                                    FontSize="13"
                                                     TextTrimming="CharacterEllipsis"
                                                     MaxLines="1" />
                                                 <TextBlock
-                                                    Text="{x:Bind StatusText, Mode=OneWay}"
-                                                    Style="{StaticResource SecondaryCaptionStyle}" />
+                                                    Text="{x:Bind ShortStatus, Mode=OneWay}"
+                                                    Style="{StaticResource SecondaryCaptionStyle}"
+                                                    TextTrimming="CharacterEllipsis"
+                                                    MaxLines="1" />
                                             </StackPanel>
 
                                             <StackPanel
                                                 Grid.Column="2"
                                                 VerticalAlignment="Center"
-                                                MinWidth="48">
+                                                Visibility="{x:Bind ShowMetrics, Mode=OneWay}">
                                                 <TextBlock
                                                     Text="{x:Bind CpuText, Mode=OneWay}"
                                                     Style="{StaticResource CaptionTextBlockStyle}"
+                                                    Typography.NumeralAlignment="Tabular"
                                                     TextAlignment="Right" />
                                                 <TextBlock
                                                     Text="{x:Bind MemoryText, Mode=OneWay}"
                                                     Style="{StaticResource SecondaryCaptionStyle}"
+                                                    Typography.NumeralAlignment="Tabular"
                                                     TextAlignment="Right" />
                                             </StackPanel>
 
                                             <Button
-                                                Grid.Column="3"
-                                                Style="{StaticResource IconButtonStyle}"
-                                                Click="OnContainerToggleClick"
-                                                IsEnabled="{x:Bind IsIdle, Mode=OneWay}"
-                                                ToolTipService.ToolTip="{x:Bind ActionTooltip, Mode=OneWay}">
-                                                <FontIcon Glyph="{x:Bind ActionGlyph, Mode=OneWay}" FontSize="12" />
+                                                Grid.Column="2"
+                                                HorizontalAlignment="Right"
+                                                Width="28" Height="28" Padding="0"
+                                                Click="OnContainerRestartClick"
+                                                Visibility="{x:Bind ShowRestart, Mode=OneWay}"
+                                                ToolTipService.ToolTip="Restart">
+                                                <FontIcon Glyph="&#xE72C;" FontSize="12" />
                                             </Button>
+
+                                            <Grid Grid.Column="3" Width="28" Height="28" VerticalAlignment="Center">
+                                                <ProgressRing
+                                                    Width="16" Height="16"
+                                                    MinWidth="16" MinHeight="16"
+                                                    IsActive="{x:Bind IsBusy, Mode=OneWay}"
+                                                    Visibility="{x:Bind IsBusy, Mode=OneWay}" />
+                                                <Button
+                                                    Width="28" Height="28" Padding="0"
+                                                    Click="OnContainerToggleClick"
+                                                    Visibility="{x:Bind IsIdle, Mode=OneWay}"
+                                                    ToolTipService.ToolTip="{x:Bind ActionTooltip, Mode=OneWay}">
+                                                    <Grid>
+                                                        <FontIcon Glyph="&#xEA3A;" FontSize="18" />
+                                                        <FontIcon Glyph="{x:Bind ActionGlyph, Mode=OneWay}" FontSize="7" />
+                                                    </Grid>
+                                                </Button>
+                                            </Grid>
                                         </Grid>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>

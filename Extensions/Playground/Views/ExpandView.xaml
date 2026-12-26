@@ -10,7 +10,7 @@
         </Grid.RowDefinitions>
 
         <StackPanel Spacing="2">
-            <TextBlock Text="Playground" Style="{StaticResource SubtitleTextBlockStyle}" />
+            <TextBlock Text="Playground" Style="{StaticResource PanelTitleStyle}" />
             <TextBlock
                 Text="Fire test signals into the Dock"
                 Style="{StaticResource SecondaryCaptionStyle}" />

@@ -11,6 +11,7 @@ public sealed partial class Extension : IExtension, IDisposable
     public string Id => "playground";
     public string Name => "Playground";
     public string Icon => "\uEBE8";
+    public string IconPath => "Extensions/Playground/Assets/icon.svg";
 
     // Иначе ExtensionHost срежет приоритет до Normal и High/Critical не проверить
     public NotificationPriority MaxPriority => NotificationPriority.Critical;

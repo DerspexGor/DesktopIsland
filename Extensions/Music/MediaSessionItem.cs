@@ -35,7 +35,12 @@ public sealed partial class MediaSessionItem : ObservableBase, IDisposable
         Id = source.SourceAppUserModelId;
         SourceName = ResolveSourceName(Id);
 
-        MetadataChanged += () => OnPropertyChanged(nameof(Subtitle));
+        MetadataChanged += () =>
+        {
+            OnPropertyChanged(nameof(Subtitle));
+            OnPropertyChanged(nameof(Cover));
+        };
+        _ = LoadAppIconAsync();
         PlaybackChanged += () => OnPropertyChanged(nameof(StateGlyph));
     }
 
@@ -85,6 +90,32 @@ public sealed partial class MediaSessionItem : ObservableBase, IDisposable
     public string Artist { get; private set; } = "";
     public bool HasTitle { get; private set; }
     public BitmapImage? Cover { get; private set; }
+
+    /// <summary>Значок приложения. null: система его не отдаёт (часто у Win32).</summary>
+    public BitmapImage? AppIcon { get; private set; }
+
+    private async Task LoadAppIconAsync()
+    {
+        if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041))
+            return;
+
+        try
+        {
+            var logo = Windows.ApplicationModel.AppInfo.GetFromAppUserModelId(Id)
+                .DisplayInfo.GetLogo(new Windows.Foundation.Size(32, 32));
+
+            using var stream = await logo.OpenReadAsync();
+            var bitmap = new BitmapImage();
+            await bitmap.SetSourceAsync(stream);
+
+            if (_disposed)
+                return;
+
+            AppIcon = bitmap;
+            OnPropertyChanged(nameof(AppIcon));
+        }
+        catch { }   // неизвестный Id: останется общий значок
+    }
     public TimeSpan Duration { get; private set; }
     public bool IsPlaying { get; private set; }
 

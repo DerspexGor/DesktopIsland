@@ -10,6 +10,8 @@ public sealed partial class SettingsWindow : Window
     {
         InitializeComponent();
 
+        AppWindow.TitleBar.PreferredTheme = Microsoft.UI.Windowing.TitleBarTheme.UseDefaultAppMode;
+
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"));
 
         AppWindow.MoveAndResize(WindowHelper.GetCenteredRect(this, 960, 680));

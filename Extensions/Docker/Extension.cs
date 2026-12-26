@@ -9,6 +9,7 @@ public sealed partial class Extension : IExtension, IDisposable
     public string Id => "docker";
     public string Name => "Docker";
     public string Icon => "\uE7B8";
+    public string IconPath => "Extensions/Docker/Assets/icon.svg";
 
     public bool SupportsAmbient => true;
     public bool HasAmbient => _controller.HasAmbient;

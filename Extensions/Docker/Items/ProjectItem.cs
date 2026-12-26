@@ -25,7 +25,7 @@ public sealed partial class ProjectItem(string name, bool isCompose) : Observabl
 
     public bool AllRunning { get; private set; }
     public string Summary { get; private set; } = "0/0";
-    public string GroupGlyph => AllRunning ? "\uE71A" : "\uE768";
+    public string GroupGlyph => AllRunning ? "\uEE95" : "\uF5B0";
     public string GroupTooltip => AllRunning ? "Stop all" : "Start all";
 
     /// <summary>Контейнеры поменялись: пересчитать производные свойства, уведомляя только об изменившихся.</summary>

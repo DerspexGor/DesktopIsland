@@ -2,13 +2,14 @@
     x:Class="DesktopIsland.UI.ExpandWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ui="using:DesktopIsland.UI"
     Title="DesktopIsland">
 
     <Window.SystemBackdrop>
         <DesktopAcrylicBackdrop />
     </Window.SystemBackdrop>
 
-    <Grid Padding="12" ColumnSpacing="8">
+    <Grid Padding="7" ColumnSpacing="6">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="Auto" />
             <ColumnDefinition Width="*" />
@@ -114,9 +115,10 @@
                         VerticalAlignment="Center"
                         ToolTipService.ToolTip="{Binding Name}">
 
-                        <FontIcon
+                        <ui:ExtensionIcon
+                            IconPath="{Binding IconPath}"
                             Glyph="{Binding Icon}"
-                            FontSize="20"
+                            Width="20" Height="20"
                             HorizontalAlignment="Center" />
 
                         <TextBlock
@@ -136,8 +138,6 @@
         <Border
             Grid.Column="1"
             Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-            BorderThickness="1"
             CornerRadius="{StaticResource OverlayCornerRadius}"
             Padding="16">
 

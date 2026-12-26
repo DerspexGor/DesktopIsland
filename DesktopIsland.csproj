@@ -29,6 +29,7 @@
     <Content Include="Assets\StoreLogo.png" />
     <Content Include="Assets\AppIcon.ico" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets\Wide310x150Logo.scale-200.png" />
+    <Content Include="Extensions\*\Assets\*.svg" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
@@ -54,6 +55,7 @@
   <ItemGroup Condition="'$(Configuration)' != 'Debug'">
 	<Compile Remove="Extensions\Playground\**" />
 	<Page Remove="Extensions\Playground\**" />
+	<Content Remove="Extensions\Playground\**" />
   </ItemGroup>
     
   <PropertyGroup Condition="'$(DisableHasPackageAndPublishMenuAddedByProject)'!='true' and '$(EnableMsixTooling)'=='true'">

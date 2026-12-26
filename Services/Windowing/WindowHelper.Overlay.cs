@@ -38,4 +38,6 @@ public static partial class WindowHelper
     /// <summary>Окно сейчас на переднем плане.</summary>
     public static bool IsForeground(Window window) =>
         GetForegroundWindow() == WindowNative.GetWindowHandle(window);
+    public static void BringToForeground(Window window) =>
+    _ = SetForegroundWindow(WindowNative.GetWindowHandle(window));
 }

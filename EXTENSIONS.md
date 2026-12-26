@@ -9,6 +9,8 @@ See `Extensions/Music` for an example. The `Playground` extension (Debug only) t
 - `Id`: `a-z`, `0-9`, `-`, up to 32 characters, not starting with `-`, unique. Names the log file and
   settings entry and prefixes signal keys. Invalid or duplicate Ids are skipped and logged.
 - `Name`, `Icon` (Segoe Fluent Icons glyph): shown in Expand and Settings.
+- `IconPath`: optional SVG in `Extensions/<Name>/Assets`, plain `path` elements only, drawn in the text
+  color. `Icon` is the fallback.
 - `CreateExpandView()`: the full view in the Expand panel.
 - `CreateDockView()`, `SupportsAmbient`, `HasAmbient`: optional Dock view. Raise `AmbientChanged` on the
   UI thread; `AmbientGrace` keeps the view when the source drops briefly.

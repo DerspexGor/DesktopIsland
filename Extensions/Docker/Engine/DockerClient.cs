@@ -205,6 +205,8 @@ public sealed partial class DockerClient : IDisposable
 
     public Task StartAsync(string id, CancellationToken ct) => PostAsync($"/containers/{id}/start", ct);
 
+    public Task RestartAsync(string id, CancellationToken ct) => PostAsync($"/containers/{id}/restart", ct);
+
     public Task StopAsync(string id, CancellationToken ct) => PostAsync($"/containers/{id}/stop", ct);
 
     private async Task PostAsync(string path, CancellationToken ct)

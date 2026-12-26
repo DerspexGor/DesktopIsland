@@ -87,4 +87,7 @@ public static partial class WindowHelper
 
     [LibraryImport("shell32.dll")]
     private static partial nuint SHAppBarMessage(uint dwMessage, ref APPBARDATA pData);
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool SetForegroundWindow(IntPtr hWnd);
 }
