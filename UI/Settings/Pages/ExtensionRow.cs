@@ -104,7 +104,32 @@ public sealed partial class ExtensionRow(IExtension extension) : ObservableBase
     }
 
     /// <summary>Упавшее расширение включить нельзя: оно исключено до перезапуска.</summary>
-    public bool CanEdit => !IsFailed || Enabled;
+    public bool CanEdit => !IsStub && (!IsFailed || Enabled);
+
+    // ───────────── External extension ─────────────
+
+    /// <summary>null: расширение встроенное.</summary>
+    public PluginInfo? Plugin { get; set; }
+
+    /// <summary>Не подключено: переключатель выключен и серый, настроек нет.</summary>
+    public bool IsStub => Extension is PluginStub;
+
+    public Visibility SettingsVisibility => IsStub ? Visibility.Collapsed : Visibility.Visible;
+    public Visibility PluginVisibility => Plugin is null ? Visibility.Collapsed : Visibility.Visible;
+    public string PluginTitle => $"External extension {Plugin?.Version}";
+    public string PluginFolder => Plugin?.Folder ?? "";
+    public string PluginAction => Plugin?.Approved == true ? "Deactivate" : "Activate";
+
+    public Visibility ActivateVisibility => Plugin is { Approved: false } ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility DeactivateVisibility => Plugin is { Approved: true } ? Visibility.Visible : Visibility.Collapsed;
+
+    public string PluginBadge =>
+        Plugin is null ? ""
+        : PluginStore.NeedsRestart(Plugin) ? "Restart to update"
+        : IsStub && PluginStore.IsInMemory(Plugin) ? "In memory"
+        : "";
+
+    public Visibility PluginBadgeVisibility => PluginBadge.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
 
     public IExtension Extension { get; } = extension;
 

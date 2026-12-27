@@ -27,6 +27,8 @@ public sealed class ExtensionRuntime
 
     public void AddHost(IExtension extension, ExtensionHost host) => _hosts[extension] = host;
 
+    public void RemoveHost(IExtension extension) => _hosts.Remove(extension);
+
     public bool IsFailed(IExtension extension) => _failures.ContainsKey(extension);
 
     public ExtensionFailure? GetFailure(IExtension extension) =>

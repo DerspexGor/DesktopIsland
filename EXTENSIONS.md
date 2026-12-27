@@ -1,8 +1,35 @@
 # Writing an extension
 
-An extension implements `IExtension` (`Extensions/IExtension.cs`) and usually keeps its logic in a
-controller derived from `ExtensionController`. Register it in `Extensions/ExtensionRegistry.cs`.
-See `Extensions/Music` for an example. The `Playground` extension (Debug only) tests signals and failures.
+An extension implements `IExtension` (`Abstractions/IExtension.cs`). `Abstractions` is the supported
+contract shared by DesktopIsland and extensions. The built-in extensions in `Extensions/Music` and
+`Extensions/Docker` are registered in `Extensions/ExtensionRegistry.cs`; third-party extensions are
+loaded from `%USERPROFILE%/DesktopIsland/Extensions` and do not need to be added to that registry.
+`Plugins/HelloExtension` is a separate project in this repository and solution. `Extensions/Playground`
+is a Debug-only host test extension for signals and failures, not an external-plugin template.
+
+## Repository and project layout
+
+Keep the core application, shared `Abstractions` contract, and first-party extensions in this repository.
+Each extension stays a separate project under `Plugins/` and is listed in `DesktopIsland.slnx`, so it can
+be built and tested independently while sharing the same API version:
+
+```text
+DesktopIsland/
+  Abstractions/                       # shared extension API
+  Extensions/                         # built-in extensions
+  Plugins/
+    HelloExtension/                   # separate project, same Git repository
+```
+
+`DesktopIsland.csproj` excludes `Plugins/` from its source globs, so plugin code is not compiled into the
+host executable. The plugin project references `Abstractions` and builds independently. Package its output
+DLL, `manifest.json`, and any required assets together for distribution. The host discovers installed
+extension folders under `%USERPROFILE%/DesktopIsland/Extensions`; the project manifest is at
+`Plugins/HelloExtension/manifest.json`.
+
+When an extension later needs independent ownership or releases, it can move to its own repository. For
+independent builds, publish `DesktopIsland.Abstractions` as a versioned NuGet package and reference it from
+the extension rather than relying on a relative project path.
 
 ## IExtension
 
@@ -39,6 +66,10 @@ The host is provided once through `Attach(host)`, which gives `Log`, `Host`, `No
 `IsAttached` and `IsDisposed`. Use `OnAttached()` to subscribe and start, `OnDispose()` to unsubscribe
 and release (safe even if `OnAttached()` failed halfway). Call `Attach` from `Initialize`, and dispose
 the controller from the extension's `Dispose`. A disposed controller cannot be attached again.
+
+`ExtensionController` is an application-side helper in `Extensions/`; it is not part of the shared
+`Abstractions` contract. Third-party extensions should implement their own controller/helper or bring
+one in their own project rather than depending on the application's internal implementation.
 
 ## Logging and failures
 

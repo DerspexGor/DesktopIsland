@@ -37,6 +37,13 @@ public sealed class SettingsService
     public ExtensionSettings For(string extensionId) =>
         Current.Extensions.First(e => e.Id == extensionId);
 
+    /// <summary>Добавляет настройки по умолчанию расширению, подключённому во время работы.</summary>
+    public void Ensure(string extensionId)
+    {
+        if (!Current.Extensions.Any(e => e.Id == extensionId))
+            Current.Extensions.Add(new ExtensionSettings { Id = extensionId });
+    }
+
     public void Update(Action<AppSettings> change)
     {
         change(Current);

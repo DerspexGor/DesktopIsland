@@ -41,14 +41,38 @@ public sealed class AmbientService : IDisposable
         _entries = extensions.ToDictionary(e => e, e => new Entry(e));
 
         foreach (var entry in _entries.Values)
-        {
-            entry.Handler = () => OnAmbientChanged(entry);
-            entry.Extension.AmbientChanged += entry.Handler;
-            ApplyRaw(entry);
-        }
+            Subscribe(entry);
 
         _settings.Changed += OnSettingsChanged;
         _runtime.Changed += Recompute;      // расширение признано упавшим: пересчёт уже после выхода из стека сбоя
+        Recompute();
+    }
+
+    private void Subscribe(Entry entry)
+    {
+        entry.Handler = () => OnAmbientChanged(entry);
+        entry.Extension.AmbientChanged += entry.Handler;
+        ApplyRaw(entry);
+    }
+
+    public void Add(IExtension extension)
+    {
+        var entry = new Entry(extension);
+        _entries[extension] = entry;
+        Subscribe(entry);
+        Recompute();
+    }
+
+    public void Remove(IExtension extension)
+    {
+        if (!_entries.Remove(extension, out var entry))
+            return;
+
+        entry.GraceTimer?.Stop();
+
+        if (entry.Handler is not null)
+            extension.AmbientChanged -= entry.Handler;
+
         Recompute();
     }
 

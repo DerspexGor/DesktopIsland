@@ -32,6 +32,15 @@
     <Content Include="Extensions\*\Assets\*.svg" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!-- Отдельные проекты лежат внутри папки приложения: их файлы сюда не берём -->
+  <ItemGroup>
+    <Compile Remove="Abstractions\**;Plugins\**;Experiments\**" />
+    <Page Remove="Abstractions\**;Plugins\**;Experiments\**" />
+    <None Remove="Abstractions\**;Plugins\**;Experiments\**" />
+    <Content Remove="Abstractions\**;Plugins\**;Experiments\**" />
+    <ProjectReference Include="Abstractions\DesktopIsland.Abstractions.csproj" />
+  </ItemGroup>
+
   <ItemGroup>
     <Manifest Include="$(ApplicationManifest)" />
   </ItemGroup>

@@ -177,6 +177,19 @@
                                     </Border>
 
                                     <Border
+                                        Visibility="{x:Bind PluginBadgeVisibility}"
+                                        CornerRadius="8"
+                                        Padding="6,1"
+                                        VerticalAlignment="Center"
+                                        Background="{ThemeResource SystemFillColorCautionBrush}">
+
+                                        <TextBlock
+                                            Text="{x:Bind PluginBadge}"
+                                            FontSize="10"
+                                            Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}" />
+                                    </Border>
+
+                                    <Border
                                         Visibility="{x:Bind IsFailed, Mode=OneWay}"
                                         CornerRadius="8"
                                         Padding="6,1"
@@ -319,7 +332,7 @@
                                             Toggled="OnShowInDockToggled" />
                                     </Grid>
 
-                                    <Grid ColumnSpacing="16">
+                                    <Grid ColumnSpacing="16" Visibility="{x:Bind SettingsVisibility}">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="Auto" />
@@ -351,7 +364,7 @@
                                     </Grid>
 
                                     <!-- Log -->
-                                    <Grid ColumnSpacing="16">
+                                    <Grid ColumnSpacing="16" Visibility="{x:Bind SettingsVisibility}">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="Auto" />
@@ -388,6 +401,39 @@
                                         </StackPanel>
                                     </Grid>
 
+                                    <!-- Внешнее расширение: путь и активация -->
+                                    <Grid ColumnSpacing="16" Visibility="{x:Bind PluginVisibility}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+
+                                        <StackPanel Spacing="2" VerticalAlignment="Center">
+                                            <TextBlock Text="{x:Bind PluginTitle}" />
+                                            <TextBlock
+                                                Text="{x:Bind PluginFolder}"
+                                                Style="{StaticResource SecondaryCaptionStyle}"
+                                                TextWrapping="Wrap"
+                                                IsTextSelectionEnabled="True" />
+                                        </StackPanel>
+
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                            <Button Content="Open folder" Click="OnOpenPluginFolder" />
+                                            <Button
+                                                Content="Activate"
+                                                Visibility="{x:Bind ActivateVisibility, Mode=OneWay}"
+                                                Background="{ThemeResource SystemFillColorSuccessBrush}"
+                                                Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}"
+                                                Click="OnPluginActionClick" />
+                                            <Button
+                                                Content="Deactivate"
+                                                Visibility="{x:Bind DeactivateVisibility, Mode=OneWay}"
+                                                Background="{ThemeResource SystemFillColorCriticalBrush}"
+                                                Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}"
+                                                Click="OnPluginActionClick" />
+                                        </StackPanel>
+                                    </Grid>
+
                                 </StackPanel>
                             </Border>
 
@@ -397,5 +443,7 @@
                 </DataTemplate>
             </ListView.ItemTemplate>
         </ListView>
+
+        <StackPanel x:Name="PluginList" Spacing="8" />
     </StackPanel>
 </UserControl>

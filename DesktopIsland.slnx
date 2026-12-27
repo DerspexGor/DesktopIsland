@@ -3,7 +3,16 @@
     <Platform Name="x64" />
   </Configurations>
   <Project Path="DesktopIsland.csproj">
-    <Platform Solution="*|x64" Project="x64" />
+    <Platform Project="x64" />
     <Deploy />
+  </Project>
+  <Folder Name="/Abstractions/" />
+  <Folder Name="/Plugins/">
+    <Project Path="Plugins/HelloExtension/HelloExtension.csproj">
+      <Platform Project="x64" />
+    </Project>
+  </Folder>
+  <Project Path="Abstractions/DesktopIsland.Abstractions.csproj">
+    <Platform Project="x64" />
   </Project>
 </Solution>

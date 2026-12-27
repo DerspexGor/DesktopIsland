@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
+    <Platforms>x64</Platforms>
+    <UseWinUI>true</UseWinUI>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <EnableDefaultPageItems>false</EnableDefaultPageItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Контракт и WinUI уже есть в приложении: рядом с DLL их не копируем -->
+    <ProjectReference Include="..\..\Abstractions\DesktopIsland.Abstractions.csproj" Private="false" />
+    <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.7.2" ExcludeAssets="runtime" />
+    <None Include="manifest.json;View.xaml" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

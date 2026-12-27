@@ -49,7 +49,7 @@ Found a bug or have an idea? [Open an issue](https://github.com/DerspexGor/Deskt
 Built with WinUI 3 and .NET 10. You need Visual Studio 2026 with the **WinUI application development**
 workload and the Windows 10 SDK 10.0.26100. Open `DesktopIsland.slnx`, select `x64` and run.
 
-Want to add your own extension? See the [extension guide](docs/EXTENSIONS.md).
+Want to add your own extension? See the [extension guide](EXTENSIONS.md).
 
 ## License
 

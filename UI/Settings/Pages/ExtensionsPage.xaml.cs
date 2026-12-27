@@ -10,8 +10,7 @@ public sealed partial class ExtensionsPage : UserControl
 {
     private bool _gripPressed;
 
-    public ObservableCollection<ExtensionRow> Rows { get; } =
-        [.. App.Instance.Extensions.Select(e => new ExtensionRow(e))];
+    public ObservableCollection<ExtensionRow> Rows { get; } = [];
 
     public ExtensionsPage()
     {
@@ -22,7 +21,7 @@ public sealed partial class ExtensionsPage : UserControl
             new PointerEventHandler(OnListPointerPressed),
             handledEventsToo: true);
 
-        Sync();
+        BuildRows();
     }
 
     private void OnLoaded(object sender, RoutedEventArgs e)
@@ -74,6 +73,12 @@ public sealed partial class ExtensionsPage : UserControl
 
         foreach (var row in Rows)
         {
+            if (row.IsStub)
+            {
+                row.Apply(false, false, false, false, null);
+                continue;
+            }
+
             var extensionSettings = settings.For(row.Extension.Id);
 
             row.Apply(
@@ -140,6 +145,7 @@ public sealed partial class ExtensionsPage : UserControl
         _gripPressed = false;
 
         var ids = Rows
+            .Where(r => !r.IsStub)
             .Select(r => r.Extension.Id)
             .ToList();
 
@@ -216,6 +222,143 @@ public sealed partial class ExtensionsPage : UserControl
     {
         App.Instance.Settings.Update(a =>
             change(a.Extensions.First(s => s.Id == row.Extension.Id)));
+    }
+
+    // ───────────── External extensions ─────────────
+
+    /// <summary>Общий список: подключённые расширения и найденные, но не подключённые внешние.</summary>
+    private void BuildRows()
+    {
+        var expanded = Rows.Where(r => r.IsExpanded).Select(r => r.Extension.Id).ToHashSet();
+        var plugins = PluginStore.Scan();
+        var connected = App.Instance.Extensions;
+
+        Rows.Clear();
+
+        foreach (var extension in connected)
+        {
+            bool external = extension.GetType().Assembly != typeof(App).Assembly;
+
+            Rows.Add(new ExtensionRow(extension)
+            {
+                Plugin = external ? plugins.FirstOrDefault(p => p.Id == extension.Id) : null
+            });
+        }
+
+        foreach (var plugin in plugins.Where(p => !connected.Any(e => e.Id == p.Id)))
+            Rows.Add(new ExtensionRow(new PluginStub(plugin)) { Plugin = plugin });
+
+        foreach (var row in Rows)
+            row.IsExpanded = expanded.Contains(row.Extension.Id);
+
+        Sync();
+        ShowFooter(restartNeeded: Rows.Any(r => r.PluginBadge.Length > 0));
+    }
+
+    private void ShowFooter(bool restartNeeded)
+    {
+        PluginList.Children.Clear();
+
+        if (restartNeeded)
+        {
+            var restart = new Button { Content = "Restart app" };
+            restart.Click += (_, _) => App.Instance.Restart();
+
+            PluginList.Children.Add(new InfoBar
+            {
+                IsOpen = true,
+                IsClosable = false,
+                Severity = InfoBarSeverity.Warning,
+                Title = "Restart needed",
+                Message = "Some extension code is still loaded in memory.",
+                ActionButton = restart
+            });
+        }
+
+        var open = new HyperlinkButton { Content = "Open external extensions folder", Padding = new Thickness(0) };
+        open.Click += (_, _) => OpenFolder(PluginStore.Root);
+        PluginList.Children.Add(open);
+    }
+
+    private void OpenFolder(string folder)
+    {
+        try
+        {
+            Directory.CreateDirectory(folder);
+            LogError.IsOpen = !LogLauncher.ShowInFolder(Path.Combine(folder, "manifest.json"));
+        }
+        catch (Exception ex)
+        {
+            AppLog.Warn("Couldn't open the extensions folder", ex);
+        }
+    }
+
+    private void OnOpenPluginFolder(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: ExtensionRow { Plugin: { } plugin } })
+            OpenFolder(plugin.Folder);
+    }
+
+    private async void OnPluginActionClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: ExtensionRow { Plugin: { } plugin } })
+            await TogglePluginAsync(plugin, plugin.Approved);
+    }
+
+    private async Task TogglePluginAsync(PluginInfo plugin, bool approved)
+    {
+        try
+        {
+            var dialog = new ContentDialog
+            {
+                XamlRoot = XamlRoot,
+                Title = $"{(approved ? "Deactivate" : "Activate")} {plugin.Name}?",
+                Content = approved
+                    ? "It is turned off now."
+                    : "This extension runs with your full user rights. Activate only code you trust.",
+                PrimaryButtonText = approved ? "Deactivate" : "Activate",
+                CloseButtonText = "Cancel",
+                DefaultButton = ContentDialogButton.Close
+            };
+
+            if (await dialog.ShowAsync() != ContentDialogResult.Primary)
+                return;
+
+            // Файлы могли измениться, пока был открыт диалог: подтверждение относится к старым
+            var current = PluginStore.Scan().FirstOrDefault(p => p.Id == plugin.Id);
+
+            if (current is null || current.Hash != plugin.Hash)
+            {
+                BuildRows();
+                return;
+            }
+
+            PluginStore.SetApproved(plugin, !approved);
+            ApplyPlugin(plugin, !approved);
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error($"Couldn't change extension '{plugin.Id}'", ex);
+        }
+    }
+
+    private void ApplyPlugin(PluginInfo plugin, bool activate)
+    {
+        var app = App.Instance;
+
+        if (activate)
+        {
+            if (!PluginStore.NeedsRestart(plugin))
+                app.AddPlugin(plugin);
+        }
+        else if (app.Extensions.FirstOrDefault(x => x.Id == plugin.Id
+                     && x.GetType().Assembly != typeof(App).Assembly) is { } extension)
+        {
+            app.RemovePlugin(extension);
+        }
+
+        BuildRows();
+        app.Settings.Update(_ => { });      // Expand и Dock перечитывают список
     }
 
     // ───────────── Logs ─────────────

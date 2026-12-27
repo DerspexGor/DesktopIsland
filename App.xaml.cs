@@ -65,22 +65,59 @@ public partial class App : Application
             if (Runtime.IsFailed(extension))
                 continue;
 
-            try
-            {
-                var host = new ExtensionHost(extension, Notifications, WindowManager, Settings, Ambient);
-                Runtime.AddHost(extension, host);
-
-                extension.Initialize(host);
-                host.Log.Info($"Initialized (enabled: {Settings.For(extension.Id).Enabled})");
-            }
-            catch (Exception ex)
-            {
-                MarkFailed(extension, "Initialize", ex);
-            }
+            Connect(extension);
         }
 
         WindowManager.Initialize();
         TrayIcon = new TrayIconService();
+    }
+
+    private void Connect(IExtension extension)
+    {
+        try
+        {
+            var host = new ExtensionHost(extension, Notifications, WindowManager, Settings, Ambient);
+            Runtime.AddHost(extension, host);
+
+            extension.Initialize(host);
+            host.Log.Info($"Initialized (enabled: {Settings.For(extension.Id).Enabled})");
+        }
+        catch (Exception ex)
+        {
+            MarkFailed(extension, "Initialize", ex);
+        }
+    }
+
+    /// <summary>Подключает активированное внешнее расширение без перезапуска. UI-поток.</summary>
+    public IExtension AddPlugin(PluginInfo plugin)
+    {
+        if (Extensions.Any(e => e.Id == plugin.Id))
+            throw new InvalidOperationException($"Extension '{plugin.Id}' is already connected");
+
+        var extension = PluginStore.Create(plugin);
+
+        Settings.Ensure(extension.Id);      // до списка: ActiveExtensions читает настройки
+        Extensions = (IExtension[])[.. Extensions, extension];
+        Ambient.Add(extension);
+        Connect(extension);
+        return extension;
+    }
+
+    /// <summary>Отключает расширение. Его DLL остаётся в памяти до перезапуска. UI-поток.</summary>
+    public void RemovePlugin(IExtension extension)
+    {
+        Extensions = (IExtension[])[.. Extensions.Where(e => e != extension)];
+        Ambient.Remove(extension);
+
+        if (!Runtime.IsFailed(extension))   // упавшее уже освобождено в Quarantine
+        {
+            Guard($"Extension '{extension.Id}' Dispose", () => (extension as IDisposable)?.Dispose());
+
+            if (Runtime.Hosts.TryGetValue(extension, out var host))
+                Guard($"Extension '{extension.Id}' host quarantine", host.Quarantine);
+        }
+
+        Runtime.RemoveHost(extension);
     }
 
     /// <summary>Ошибка расширения, после которой оно продолжает работать (заглушка вместо вида, сбой колбэка). Только лог.</summary>
@@ -92,7 +129,11 @@ public partial class App : Application
         Runtime.MarkFailed(extension, where, ex);
 
     public void Shutdown() =>
-        _ui.TryEnqueue(DispatcherQueuePriority.Low, ShutdownCore);
+        _ui.TryEnqueue(DispatcherQueuePriority.Low, () => ShutdownCore(restart: false));
+
+    /// <summary>Обычный выход и запуск заново: так освобождаются DLL расширений.</summary>
+    public void Restart() =>
+        _ui.TryEnqueue(DispatcherQueuePriority.Low, () => ShutdownCore(restart: true));
 
     private void RegisterCrashLogging()
     {
@@ -114,9 +155,9 @@ public partial class App : Application
         };
     }
 
-    private void ShutdownCore()
+    private void ShutdownCore(bool restart)
     {
-        AppLog.Info("DesktopIsland exiting");
+        AppLog.Info(restart ? "DesktopIsland restarting" : "DesktopIsland exiting");
 
         Guard("WindowManager Shutdown", () => WindowManager?.Shutdown());
 
@@ -129,6 +170,21 @@ public partial class App : Application
 
         Guard("Ambient Dispose", () => Ambient?.Dispose());
         Guard("TrayIcon Dispose", () => TrayIcon?.Dispose());
+
+        if (restart)
+        {
+            // Иначе новый экземпляр увидит занятый мьютекс и сразу закроется
+            Guard("Release single instance mutex", () =>
+            {
+                _instanceMutex?.ReleaseMutex();
+                _instanceMutex?.Dispose();
+            });
+
+            // При успехе не возвращается
+            var failure = Microsoft.Windows.AppLifecycle.AppInstance.Restart("");
+            AppLog.Error($"Restart failed: {failure}");
+        }
+
         Exit();
     }
 
