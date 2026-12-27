@@ -16,6 +16,7 @@ public sealed partial class ExtensionRow(IExtension extension) : ObservableBase
             {
                 OnPropertyChanged(nameof(NameOpacity));
                 OnPropertyChanged(nameof(CanEdit));
+                OnPropertyChanged(nameof(EnabledInput));
             }
         }
     }
@@ -24,7 +25,12 @@ public sealed partial class ExtensionRow(IExtension extension) : ObservableBase
     public bool Signals
     {
         get => _signals;
-        private set => SetProperty(ref _signals, value);
+        private set {
+            if (SetProperty(ref _signals, value))
+            {
+                OnPropertyChanged(nameof(SignalsInput));
+            }
+        }
     }
 
     private bool _showInDock;
@@ -34,7 +40,10 @@ public sealed partial class ExtensionRow(IExtension extension) : ObservableBase
         private set
         {
             if (SetProperty(ref _showInDock, value))
+            {
                 OnPropertyChanged(nameof(IsAmbientAvailable));
+                OnPropertyChanged(nameof(ShowInDockInput));
+            }
         }
     }
 
@@ -69,6 +78,33 @@ public sealed partial class ExtensionRow(IExtension extension) : ObservableBase
                 OnPropertyChanged(nameof(ExpandGlyph));
             }
         }
+    }
+
+    // Для TwoWay-привязки тумблеров; Apply пишет в основные свойства и настройки не трогает
+    public bool EnabledInput
+    {
+        get => Enabled;
+        set { if (value != Enabled) Edit(s => s.Enabled = value); }
+    }
+
+    public bool SignalsInput
+    {
+        get => Signals;
+        set { if (value != Signals) Edit(s => s.Signals = value); }
+    }
+
+    public bool ShowInDockInput
+    {
+        get => ShowInDock;
+        set { if (value != ShowInDock) Edit(s => s.ShowInDock = value); }
+    }
+
+    private void Edit(Action<ExtensionSettings> change)
+    {
+        if (IsStub)
+            return;
+
+        App.Instance.Settings.Update(a => change(a.Extensions.First(s => s.Id == Extension.Id)));
     }
 
     private bool _isFailed;

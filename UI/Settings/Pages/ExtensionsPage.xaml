@@ -119,9 +119,8 @@
                                     OnContent=""
                                     OffContent=""
                                     VerticalAlignment="Center"
-                                    IsOn="{x:Bind Enabled, Mode=OneWay}"
-                                    IsEnabled="{x:Bind CanEdit, Mode=OneWay}"
-                                    Toggled="OnEnabledToggled" />
+                                    IsOn="{x:Bind EnabledInput, Mode=TwoWay}"
+                                    IsEnabled="{x:Bind CanEdit, Mode=OneWay}" />
 
                                 <!-- Extension icon -->
                                 <ui:ExtensionIcon
@@ -327,9 +326,8 @@
                                             OnContent=""
                                             OffContent=""
                                             VerticalAlignment="Center"
-                                            IsOn="{x:Bind ShowInDock, Mode=OneWay}"
-                                            IsEnabled="{x:Bind Enabled, Mode=OneWay}"
-                                            Toggled="OnShowInDockToggled" />
+                                            IsOn="{x:Bind ShowInDockInput, Mode=TwoWay}"
+                                            IsEnabled="{x:Bind Enabled, Mode=OneWay}" />
                                     </Grid>
 
                                     <Grid ColumnSpacing="16" Visibility="{x:Bind SettingsVisibility}">
@@ -357,9 +355,8 @@
                                             OnContent=""
                                             OffContent=""
                                             VerticalAlignment="Center"
-                                            IsOn="{x:Bind Signals, Mode=OneWay}"
-                                            IsEnabled="{x:Bind Enabled, Mode=OneWay}"
-                                            Toggled="OnSignalsToggled" />
+                                            IsOn="{x:Bind SignalsInput, Mode=TwoWay}"
+                                            IsEnabled="{x:Bind Enabled, Mode=OneWay}" />
 
                                     </Grid>
 

@@ -175,55 +175,6 @@ public sealed partial class ExtensionsPage : UserControl
         });
     }
 
-    // ───────────── Extension settings ─────────────
-
-    private void OnEnabledToggled(
-        object sender,
-        RoutedEventArgs e)
-    {
-        if (sender is not ToggleSwitch
-            {
-                DataContext: ExtensionRow row
-            } toggle || toggle.IsOn == row.Enabled)
-            return;
-
-        Change(row, s => s.Enabled = toggle.IsOn);
-    }
-
-    private void OnSignalsToggled(
-        object sender,
-        RoutedEventArgs e)
-    {
-        if (sender is not ToggleSwitch
-            {
-                DataContext: ExtensionRow row
-            } toggle || toggle.IsOn == row.Signals)
-            return;
-
-        Change(row, s => s.Signals = toggle.IsOn);
-    }
-
-    private void OnShowInDockToggled(
-        object sender,
-        RoutedEventArgs e)
-    {
-        if (sender is not ToggleSwitch
-            {
-                DataContext: ExtensionRow row
-            } toggle || toggle.IsOn == row.ShowInDock)
-            return;
-
-        Change(row, s => s.ShowInDock = toggle.IsOn);
-    }
-
-    private static void Change(
-        ExtensionRow row,
-        Action<ExtensionSettings> change)
-    {
-        App.Instance.Settings.Update(a =>
-            change(a.Extensions.First(s => s.Id == row.Extension.Id)));
-    }
-
     // ───────────── External extensions ─────────────
 
     /// <summary>Общий список: подключённые расширения и найденные, но не подключённые внешние.</summary>
@@ -334,7 +285,17 @@ public sealed partial class ExtensionsPage : UserControl
             }
 
             PluginStore.SetApproved(plugin, !approved);
-            ApplyPlugin(plugin, !approved);
+
+            try
+            {
+                ApplyPlugin(plugin, !approved);
+            }
+            catch when (!approved)
+            {
+                PluginStore.SetApproved(plugin, false);    // не подключилось: активацию отменяем
+                BuildRows();
+                throw;                                     // причину запишет внешний catch
+            }
         }
         catch (Exception ex)
         {
