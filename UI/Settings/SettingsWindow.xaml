@@ -22,6 +22,11 @@
                     <FontIcon Glyph="&#xE713;" />
                 </NavigationViewItem.Icon>
             </NavigationViewItem>
+            <NavigationViewItem Content="Appearance" Tag="appearance">
+                <NavigationViewItem.Icon>
+                    <FontIcon Glyph="&#xE790;" />
+                </NavigationViewItem.Icon>
+            </NavigationViewItem>
             <NavigationViewItem Content="Extensions" Tag="extensions">
                 <NavigationViewItem.Icon>
                     <FontIcon Glyph="&#xEA86;" />

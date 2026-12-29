@@ -18,8 +18,8 @@ public static partial class WindowHelper
 
     private const int Windows11Build = 22000;
 
-    private const string ExplorerAdvancedKey =
-        @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced";
+    private const string ExplorerAdvancedSubKey =
+        @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced";
 
     private readonly record struct DockLayout(DockSide Side, bool WidgetsShown);
 
@@ -36,6 +36,9 @@ public static partial class WindowHelper
     /// </summary>
     public static DockSide GetDockSide() => GetDockLayout().Side;
 
+    /// <summary>Кнопка Widgets включена, но UI Automation её не нашла: авто использует замеренную ширину.</summary>
+    public static bool AreWidgetsUndetected() => GetDockLayout().WidgetsShown && _widgets is null;
+
     /// <summary>
     /// Встраивает окно в панель задач и выставляет позицию. Вход в DIP.
     /// Высота равна высоте панели минус отступы, поэтому подстраивается под размер панели.
@@ -45,10 +48,9 @@ public static partial class WindowHelper
     /// </summary>
     public static bool PlaceInTaskbar(
         Window window,
-        double leftDip,
+        DockSettings dock,
         double widthDip,
         double verticalMarginDip,
-        double gapDip,
         bool show = false)
     {
         IntPtr hwnd = WindowNative.GetWindowHandle(window);
@@ -65,8 +67,9 @@ public static partial class WindowHelper
             return false;
 
         uint flags = SWP_NOACTIVATE;
+        bool parentChanged = GetParent(hwnd) != taskbar;
 
-        if (GetParent(hwnd) != taskbar)
+        if (parentChanged)
         {
             // Стиль меняем до SetParent: так требует документация SetParent
             int style = GetWindowLong(hwnd, GWL_STYLE);
@@ -89,32 +92,71 @@ public static partial class WindowHelper
         var layout = GetDockLayout();
         LogLayout(layout);
 
+        // В ручном режиме Widgets не учитываются
+        bool avoidWidgets = !dock.ManualPosition && layout.WidgetsShown;
+        var widgets = avoidWidgets ? GetWidgetsBounds(taskbar) : null;
         int left;
 
         if (layout.Side == DockSide.Left)
         {
-            // Start по центру: в углу, а при Widgets правее него
-            left = ToPx(layout.WidgetsShown ? WidgetsEndWhenStartCenteredDip + gapDip : leftDip, scale);
+            if (dock.ManualPosition)
+                left = ToPx(dock.ManualOffsetLeft, scale);
+            else if (!avoidWidgets)
+                left = ToPx(dock.AutoGap, scale);
+            else if (widgets is not null)
+                left = widgets.Right - rect.Left + ToPx(dock.AutoGap, scale);
+            else
+                left = ToPx(WidgetsEndWhenStartCenteredDip + dock.AutoGap, scale);
         }
         else
         {
-            // Start слева: правым краем к трею, а при Widgets левее него
-            double reservedDip = (layout.WidgetsShown ? WidgetsSpanWhenStartLeftDip : 0) + gapDip;
-            left = GetTrayLeft(taskbar, rect.Left, taskbarWidth) - ToPx(reservedDip, scale) - width;
+            // Правым краем к трею: он динамический в обоих режимах
+            int end = GetTrayLeft(taskbar, rect.Left, taskbarWidth);
+
+            if (avoidWidgets)
+                end = widgets is not null ? widgets.Left - rect.Left : end - ToPx(WidgetsSpanWhenStartLeftDip, scale);
+
+            left = end - ToPx(dock.ManualPosition ? dock.ManualOffsetRight : dock.AutoGap, scale) - width;
         }
 
         // Переполнение панели (много значков, мало места) пока не учитывается: только не уходим за левый край
         left = Math.Max(left, 0);
 
-        // IntPtr.Zero = HWND_TOP: каждый вызов поднимает окно над содержимым панели
+        int height = Math.Max(taskbarHeight - margin * 2, 1);
+        bool sameBounds = !parentChanged && IsAtTaskbarBounds(hwnd, taskbar, left, margin, width, height);
+        bool visible = !show || IsWindowVisible(hwnd);
+
+        if (sameBounds && visible && GetWindow(hwnd, GW_HWNDPREV) == IntPtr.Zero)
+            return true;
+
+        if (sameBounds)
+            flags |= SWP_NOMOVE | SWP_NOSIZE;
+
+        // IntPtr.Zero = HWND_TOP: retain z-order recovery without repeating move/resize.
         return SetWindowPos(
             hwnd,
             IntPtr.Zero,
-            left,
-            margin,
-            width,
-            Math.Max(taskbarHeight - margin * 2, 1),
+            sameBounds ? 0 : left,
+            sameBounds ? 0 : margin,
+            sameBounds ? 0 : width,
+            sameBounds ? 0 : height,
             flags);
+    }
+
+    private static bool IsAtTaskbarBounds(
+        IntPtr hwnd, IntPtr taskbar, int left, int top, int width, int height)
+    {
+        if (!GetWindowRect(hwnd, out var current))
+            return false;
+
+        var clientOrigin = new POINT();
+        if (!ClientToScreen(taskbar, ref clientOrigin))
+            return false;
+
+        return current.Left == clientOrigin.X + left
+            && current.Top == clientOrigin.Y + top
+            && current.Right - current.Left == width
+            && current.Bottom - current.Top == height;
     }
 
     public static bool IsAlive(IntPtr hwnd) => IsWindow(hwnd);
@@ -147,17 +189,30 @@ public static partial class WindowHelper
             return new(DockSide.Right, WidgetsShown: false);
 
         // Нет значения: по умолчанию Start по центру, кнопка Widgets есть
-        bool startLeft = ReadExplorerDword("TaskbarAl") == 0;
-        bool widgets = ReadExplorerDword("TaskbarDa") != 0;
+        using var advanced = OpenExplorerAdvancedKey();
+        bool startLeft = ReadExplorerDword(advanced, "TaskbarAl") == 0;
+        bool widgets = ReadExplorerDword(advanced, "TaskbarDa") != 0;
 
         return new(startLeft ? DockSide.Right : DockSide.Left, widgets);
     }
 
-    private static int? ReadExplorerDword(string name)
+    private static RegistryKey? OpenExplorerAdvancedKey()
     {
         try
         {
-            return Registry.GetValue(ExplorerAdvancedKey, name, null) as int?;
+            return Registry.CurrentUser.OpenSubKey(ExplorerAdvancedSubKey);
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    private static int? ReadExplorerDword(RegistryKey? key, string name)
+    {
+        try
+        {
+            return key?.GetValue(name) as int?;
         }
         catch (Exception)
         {
@@ -171,6 +226,8 @@ public static partial class WindowHelper
             return;
 
         _lastLoggedLayout = layout;
+        _widgets = null;
+        _widgetsReadAt = 0;
         AppLog.Info($"Dock layout: side {layout.Side}, Widgets {(layout.WidgetsShown ? "on" : "off")}");
     }
 
@@ -178,7 +235,7 @@ public static partial class WindowHelper
     public readonly record struct TaskbarStamp(
         DockSide Side, bool WidgetsShown,
         int Left, int Top, int Right, int Bottom,
-        int TrayLeft);
+        int TrayLeft, int WidgetsLeft, int WidgetsRight);
 
     /// <summary>Правый край окна в пикселях экрана. null: окна нет.</summary>
     public static int? GetRightEdge(IntPtr hwnd) =>
@@ -194,9 +251,12 @@ public static partial class WindowHelper
 
         var layout = GetDockLayout();
 
+        var widgets = layout.WidgetsShown ? GetWidgetsBounds(taskbar) : null;
+
         return new TaskbarStamp(
             layout.Side, layout.WidgetsShown,
             rect.Left, rect.Top, rect.Right, rect.Bottom,
-            GetTrayLeft(taskbar, rect.Left, rect.Right - rect.Left));
+            GetTrayLeft(taskbar, rect.Left, rect.Right - rect.Left),
+            widgets?.Left ?? 0, widgets?.Right ?? 0);
     }
 }

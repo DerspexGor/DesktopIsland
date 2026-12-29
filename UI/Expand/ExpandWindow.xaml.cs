@@ -23,9 +23,14 @@ public sealed partial class ExpandWindow : Window
         InitializeExtensions();
         Reposition();
 
+        ApplyTheme();
+        App.Instance.Settings.Changed += ApplyTheme;
+
         Activated += OnWindowActivated;
         Closed += OnClosed;
     }
+
+    private void ApplyTheme() => ThemeHelper.Apply(this);
 
     private void InitializeExtensions()
     {
@@ -161,6 +166,7 @@ public sealed partial class ExpandWindow : Window
         _closed = true;
 
         App.Instance.Settings.Changed -= RefreshExtensions;
+        App.Instance.Settings.Changed -= ApplyTheme;
         App.Instance.Runtime.Changed -= RefreshExtensions;
         ExtensionContent.Content = null;
         _views.Clear();

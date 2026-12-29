@@ -8,6 +8,9 @@ namespace DesktopIsland.Services;
 
 public sealed partial class TrayIconService : IDisposable
 {
+    // Без явной ширины меню в SecondWindow при первом открытии может измериться слишком узким
+    private const double MenuItemMinWidth = 130;
+
     private readonly TaskbarIcon _taskbarIcon;
     private readonly MenuFlyoutItem _dockVisibilityItem;
 
@@ -15,6 +18,7 @@ public sealed partial class TrayIconService : IDisposable
     {
         _dockVisibilityItem = new MenuFlyoutItem
         {
+            MinWidth = MenuItemMinWidth,
             Command = new RelayCommand(
                 () => App.Instance.WindowManager.ToggleDock()
             )
@@ -49,6 +53,7 @@ public sealed partial class TrayIconService : IDisposable
                 new MenuFlyoutItem
                 {
                     Text = "Settings",
+                    MinWidth = MenuItemMinWidth,
                     Icon = new FontIcon { Glyph = "\uE713" },
                     Command = new RelayCommand(
                         () => App.Instance.WindowManager.ShowSettings()
@@ -60,6 +65,7 @@ public sealed partial class TrayIconService : IDisposable
                 new MenuFlyoutItem
                 {
                     Text = "Exit",
+                    MinWidth = MenuItemMinWidth,
                     Icon = new FontIcon { Glyph = "\uE7E8" },
                     Command = new RelayCommand(
                         () => App.Instance.Shutdown()
@@ -85,7 +91,8 @@ public sealed partial class TrayIconService : IDisposable
 
     private sealed partial class RelayCommand(Action execute) : ICommand
     {
-        public event EventHandler? CanExecuteChanged {
+        public event EventHandler? CanExecuteChanged
+        {
             add { }
             remove { }
         }

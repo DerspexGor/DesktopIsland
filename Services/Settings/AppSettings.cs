@@ -1,12 +1,16 @@
-﻿using System.Text.Json.Serialization;
+using System.Text.Json.Serialization;
 
 namespace DesktopIsland.Services;
+
+/// <summary>Тема Expand и Settings. Dock всегда следует за системой.</summary>
+public enum AppTheme { System, Light, Dark }
 
 public sealed class AppSettings
 {
     public const int CurrentVersion = 1;
 
     public int Version { get; set; } = CurrentVersion;
+    public AppTheme Theme { get; set; } = AppTheme.System;
     public DockSettings Dock { get; set; } = new();
     public List<ExtensionSettings> Extensions { get; set; } = [];
 }
@@ -14,6 +18,18 @@ public sealed class AppSettings
 public sealed class DockSettings
 {
     public bool AutoHide { get; set; } = false;
+
+    /// <summary>false: Dock обходит соседа сам. true: стоит на заданном расстоянии от неподвижного края.</summary>
+    public bool ManualPosition { get; set; }
+
+    /// <summary>Авто: зазор до соседа (Widgets, край панели или трей), DIP.</summary>
+    public double AutoGap { get; set; } = 8;
+
+    /// <summary>Вручную, Start по центру: от левого края панели, DIP.</summary>
+    public double ManualOffsetLeft { get; set; } = 62;
+
+    /// <summary>Вручную, Start слева: от трея, DIP.</summary>
+    public double ManualOffsetRight { get; set; } = 64;
 }
 
 public sealed class ExtensionSettings

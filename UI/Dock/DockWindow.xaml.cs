@@ -36,15 +36,25 @@ public sealed partial class DockWindow : Window
 
         App.Instance.Ambient.Changed += ApplyAmbient;
         App.Instance.Settings.Changed += ApplyAmbient;
+        App.Instance.Settings.Changed += Reposition;
         _hub.Changed += OnSignalsChanged;
 
         Closed += (_, _) => Detach();
 
-        SystemBackdrop = new TransparentTintBackdrop();
+        // Диагностика Windows 10: DI_DOCK=nobackdrop / noembed
+        string diag = Environment.GetEnvironmentVariable("DI_DOCK") ?? "";
+
+        AppLog.Info("Dock: backdrop");
+        if (!diag.Contains("nobackdrop"))
+            SystemBackdrop = new TransparentTintBackdrop();
 
         // Activate before embedding into taskbar.
+        AppLog.Info("Dock: activate");
         Activate();
+
+        AppLog.Info("Dock: embed");
         PlaceInTaskbar(show: true);
+        AppLog.Info("Dock: ready");
     }
 
     private void ApplyAmbient()
@@ -93,14 +103,21 @@ public sealed partial class DockWindow : Window
     /// Embeds Dock into taskbar and raises its z-order.
     /// Periodically called by WindowManager.
     /// </summary>
-    public bool PlaceInTaskbar(bool show = false) =>
-        WindowHelper.PlaceInTaskbar(
+    public bool PlaceInTaskbar(bool show = false)
+    {
+        if (Environment.GetEnvironmentVariable("DI_DOCK")?.Contains("noembed") == true)
+            return true;
+
+        return WindowHelper.PlaceInTaskbar(
             this,
-            IslandLayout.DockLeft,
+            App.Instance.Settings.Current.Dock,
             IslandLayout.DockWidth,
             IslandLayout.DockVerticalMargin,
-            IslandLayout.DockGap,
             show);
+    }
+
+    /// <summary>Настройки положения применяются сразу. Скрытый Dock остаётся скрытым.</summary>
+    private void Reposition() => PlaceInTaskbar();
 
     // --------------------------------------------------
     // Adaptive layout
@@ -313,6 +330,7 @@ public sealed partial class DockWindow : Window
 
         _hub.Changed -= OnSignalsChanged;
         App.Instance.Settings.Changed -= ApplyAmbient;
+        App.Instance.Settings.Changed -= Reposition;
         App.Instance.Ambient.Changed -= ApplyAmbient;
         DockRoot.SizeChanged -= OnDockSizeChanged;
 

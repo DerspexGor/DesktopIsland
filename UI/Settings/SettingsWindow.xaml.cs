@@ -1,4 +1,4 @@
-﻿using DesktopIsland.Services;
+using DesktopIsland.Services;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
@@ -10,12 +10,20 @@ public sealed partial class SettingsWindow : Window
     {
         InitializeComponent();
 
-        AppWindow.TitleBar.PreferredTheme = Microsoft.UI.Windowing.TitleBarTheme.UseDefaultAppMode;
+        ApplyTheme();
+        App.Instance.Settings.Changed += ApplyTheme;
+        Closed += (_, _) => App.Instance.Settings.Changed -= ApplyTheme;
 
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"));
 
         AppWindow.MoveAndResize(WindowHelper.GetCenteredRect(this, 960, 680));
         Navigation.SelectedItem = Navigation.MenuItems[0];
+    }
+
+    private void ApplyTheme()
+    {
+        ThemeHelper.Apply(this);
+        AppWindow.TitleBar.PreferredTheme = ThemeHelper.TitleBar;
     }
 
     private void OnNavigationSelectionChanged(
@@ -31,6 +39,7 @@ public sealed partial class SettingsWindow : Window
         SettingsContent.Content = page switch
         {
             "general" => new GeneralPage(),
+            "appearance" => new AppearancePage(),
             "extensions" => new ExtensionsPage(),
             "about" => new AboutPage(),
             _ => new GeneralPage()

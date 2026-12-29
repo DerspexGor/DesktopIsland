@@ -1,4 +1,4 @@
-using DesktopIsland.Services;
+using System.Diagnostics;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Markup;
@@ -75,7 +75,7 @@ public sealed partial class ExtensionIcon : UserControl
         }
         catch (Exception ex)
         {
-            AppLog.Warn($"Icon load failed: {relativePath}", ex, throttleKey: $"icon:{relativePath}");
+            Debug.WriteLine($"Icon load failed: {relativePath}: {ex.Message}");
             return null;
         }
     }

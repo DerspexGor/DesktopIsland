@@ -1,0 +1,51 @@
+<UserControl
+    x:Class="DesktopIsland.UI.AppearancePage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Loaded="OnLoaded"
+    Unloaded="OnUnloaded">
+
+    <StackPanel Spacing="16">
+        <TextBlock Text="Appearance" FontSize="26" FontWeight="SemiBold" />
+
+        <Border Style="{StaticResource CardStyle}">
+            <StackPanel Spacing="8">
+                <TextBlock Text="Theme" />
+                <TextBlock
+                    Text="For the panel and Settings. The Dock follows Windows."
+                    Style="{StaticResource SecondaryCaptionStyle}"
+                    TextWrapping="Wrap" />
+                <ComboBox x:Name="ThemeBox" MinWidth="200" SelectionChanged="OnThemeChanged">
+                    <ComboBoxItem Content="Use system setting" />
+                    <ComboBoxItem Content="Light" />
+                    <ComboBoxItem Content="Dark" />
+                </ComboBox>
+            </StackPanel>
+        </Border>
+
+        <Border Style="{StaticResource CardStyle}">
+            <StackPanel Spacing="8">
+                <TextBlock Text="Dock position" />
+                <RadioButtons x:Name="ModeButtons" SelectionChanged="OnModeChanged">
+                    <RadioButton Content="Automatic: moves around Widgets" />
+                    <RadioButton Content="Manual: fixed distance" />
+                </RadioButtons>
+
+                <TextBlock x:Name="OffsetLabel" TextWrapping="Wrap" />
+                <Slider x:Name="OffsetSlider" StepFrequency="1" ValueChanged="OnOffsetChanged" />
+
+                <StackPanel x:Name="Presets" Orientation="Horizontal" Spacing="8">
+                    <Button Content="Widgets: icon only" Click="OnIconPreset" />
+                    <Button Content="Widgets: icon and text" Click="OnTextPreset" />
+                </StackPanel>
+
+                <InfoBar
+                    x:Name="WidgetsWarning"
+                    Severity="Warning"
+                    IsClosable="False"
+                    IsOpen="False"
+                    Message="Widgets button wasn't detected. If the Dock overlaps it, switch to Manual." />
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

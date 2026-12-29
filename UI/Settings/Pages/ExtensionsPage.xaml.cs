@@ -192,11 +192,11 @@ public sealed partial class ExtensionsPage : UserControl
 
             Rows.Add(new ExtensionRow(extension)
             {
-                Plugin = external ? plugins.FirstOrDefault(p => p.Id == extension.Id) : null
+                Plugin = external ? plugins.FirstOrDefault(p => p.Id == extension.Id && !p.Bundled) : null
             });
         }
 
-        foreach (var plugin in plugins.Where(p => !connected.Any(e => e.Id == p.Id)))
+        foreach (var plugin in plugins.Where(p => !p.Bundled && !connected.Any(e => e.Id == p.Id)))
             Rows.Add(new ExtensionRow(new PluginStub(plugin)) { Plugin = plugin });
 
         foreach (var row in Rows)
