@@ -34,6 +34,7 @@ public partial class App : Application
     public App()
     {
         Instance = this;
+        PluginXamlResources.Attach(this);   // до InitializeComponent
         InitializeComponent();
         RegisterCrashLogging();
     }

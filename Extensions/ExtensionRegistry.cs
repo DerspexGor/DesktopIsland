@@ -15,10 +15,8 @@ public static class ExtensionRegistry
 #if DEBUG
         Add(all, "playground", () => new Playground.Extension());
 #endif
-        Add(all, "music", () => new Music.Extension());
-        Add(all, "docker", () => new Docker.Extension());
 
-        // Внешние: код загружается только у активированных
+        // Все внешние расширения загружаются через PluginStore, включая официальные.
         foreach (var plugin in PluginStore.Scan().Where(p => p.Approved))
             Add(all, plugin.Id, () => PluginStore.Create(plugin));
 

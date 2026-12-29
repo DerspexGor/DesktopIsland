@@ -12,7 +12,8 @@ public sealed partial class Extension : IExtension, IDisposable
     public string Id => "music";
     public string Name => "Music";
     public string Icon => "\uE189";
-    public string IconPath => "Extensions/Music/Assets/icon.svg";
+    public string IconPath => Path.Combine(
+        Path.GetDirectoryName(typeof(Extension).Assembly.Location)!, "Assets", "icon.svg");
 
     public bool SupportsAmbient => true;
     // Есть media session: пауза сессию не убирает

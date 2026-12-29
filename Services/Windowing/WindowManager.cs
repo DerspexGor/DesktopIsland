@@ -1,5 +1,6 @@
 ﻿using DesktopIsland.UI;
 using Microsoft.UI.Dispatching;
+using WinRT.Interop;
 
 namespace DesktopIsland.Services;
 
@@ -15,6 +16,8 @@ public sealed partial class WindowManager
     private SettingsWindow? _settingsWindow;
     private bool _isExpandVisible;
     private bool _placementFailing;
+
+    public IntPtr SettingsWindowHandle { get; private set; }
 
     // Состояние Dock хранится раздельно:
     private bool _manualHidden;                 // пользователь нажал Hide в трее; приоритет над всем
@@ -296,6 +299,7 @@ public sealed partial class WindowManager
         {
             var window = new SettingsWindow();
             _settingsWindow = window;
+            SettingsWindowHandle = WindowNative.GetWindowHandle(window);
 
             window.Closed += (_, _) =>
             {

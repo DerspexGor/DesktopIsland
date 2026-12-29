@@ -32,18 +32,20 @@
     <Content Include="Extensions\*\Assets\*.svg" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
-  <!-- Отдельные проекты лежат внутри папки приложения: их файлы сюда не берём -->
+  <!-- Отдельные проекты и упаковочные артефакты не включаем в приложение -->
   <ItemGroup>
-    <Compile Remove="Abstractions\**;Plugins\**;Experiments\**" />
-    <Page Remove="Abstractions\**;Plugins\**;Experiments\**" />
-    <None Remove="Abstractions\**;Plugins\**;Experiments\**" />
-    <Content Remove="Abstractions\**;Plugins\**;Experiments\**" />
+    <Compile Remove="Abstractions\**;Plugins\**;Experiments\**;artifacts\**" />
+    <Page Remove="Abstractions\**;Plugins\**;Experiments\**;artifacts\**" />
+    <None Remove="Abstractions\**;Plugins\**;Experiments\**;artifacts\**" />
+    <Content Remove="Abstractions\**;Plugins\**;Experiments\**;artifacts\**" />
+    <EmbeddedResource Remove="Abstractions\**;Plugins\**;Experiments\**;artifacts\**" />
     <ProjectReference Include="Abstractions\DesktopIsland.Abstractions.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <Manifest Include="$(ApplicationManifest)" />
   </ItemGroup>
+
 
   <ItemGroup>
 	<Using Include="DesktopIsland.Common" />
@@ -86,4 +88,5 @@
 	<HoursBetweenUpdateChecks>0</HoursBetweenUpdateChecks>
 	<PackageCertificateThumbprint>D0A4AD5C84B978583ACEC8FAADBBB4DBD3A96486</PackageCertificateThumbprint>
   </PropertyGroup>
+
 </Project>

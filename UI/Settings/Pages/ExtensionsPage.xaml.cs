@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using System.Collections.ObjectModel;
+using Windows.Storage.Pickers;
 
 namespace DesktopIsland.UI;
 
@@ -226,9 +227,43 @@ public sealed partial class ExtensionsPage : UserControl
             });
         }
 
+        var install = new Button { Content = "Install .zip" };
+        install.Click += OnInstallPluginClick;
+        PluginList.Children.Add(install);
+
         var open = new HyperlinkButton { Content = "Open external extensions folder", Padding = new Thickness(0) };
         open.Click += (_, _) => OpenFolder(PluginStore.Root);
         PluginList.Children.Add(open);
+    }
+
+    private async void OnInstallPluginClick(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var picker = new FileOpenPicker
+            {
+                SuggestedStartLocation = PickerLocationId.Downloads
+            };
+            picker.FileTypeFilter.Add(".zip");
+            WinRT.Interop.InitializeWithWindow.Initialize(picker, App.Instance.WindowManager.SettingsWindowHandle);
+
+            var file = await picker.PickSingleFileAsync();
+
+            if (file is null)
+                return;
+
+            var plugin = PluginStore.InstallZip(file.Path);
+            BuildRows();
+            App.Instance.Settings.Update(_ => { });
+            AppLog.Info($"Extension '{plugin.Id}' installed from ZIP");
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error("Couldn't install extension from ZIP", ex);
+            LogError.IsOpen = true;
+            LogError.Title = "Couldn't install extension";
+            LogError.Message = ex.Message;
+        }
     }
 
     private void OpenFolder(string folder)

@@ -3,8 +3,8 @@
 An extension implements `IExtension` (`Abstractions/IExtension.cs`). `Abstractions` is the supported
 contract shared by DesktopIsland and extensions.
 
-- Built-in: `Extensions/Music` and `Extensions/Docker`, registered in `Extensions/ExtensionRegistry.cs`.
-- External: loaded from `%USERPROFILE%\DesktopIsland\Extensions`, no registration needed.
+- Official plugins: `Plugins/Music` and `Plugins/Docker`, loaded through `Services/Extensions/PluginStore.cs`.
+- External plugins: loaded from `%USERPROFILE%\DesktopIsland\Extensions`, no registration needed.
   `Plugins/HelloExtension` is the example.
 - `Extensions/Playground` is a Debug-only host test for signals and failures, not a plugin template.
 
@@ -22,8 +22,20 @@ Start from `Plugins/HelloExtension`:
   load context, so two versions of the same library can't be loaded side by side.
 - The DLL must export exactly one non-abstract `IExtension` class with a public parameterless constructor.
 
-Projects under `Plugins/` are listed in `DesktopIsland.slnx` but are not part of the app build, publish
-output or installer.
+Projects under `Plugins/` are intentionally not listed in `DesktopIsland.slnx`, so a normal app build does
+not build or package extensions. Build and zip one by name from the repository root:
+
+```powershell
+.\build-plugin.ps1 -Name Music
+.\build-plugin.ps1 -Name Docker
+```
+
+The ZIP is written to `artifacts/<Name>.zip` and contains the DLL, PRI, XBF, manifest, and required runtime
+files. Generated `.xaml` files are intentionally omitted: they contain compiler-only `x:ConnectionId`
+attributes and are not runtime resources. At activation, the host loads the plugin PRI and registers its
+XAML metadata provider before constructing plugin views. Open a plugin `.csproj` directly in Visual Studio
+when you want to work on that project. Plugin build artifacts under `artifacts/` are excluded from the app
+project.
 
 ### Folder and manifest
 

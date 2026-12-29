@@ -1,4 +1,5 @@
 using DesktopIsland.Extensions;
+using System.IO.Compression;
 using System.Runtime.Loader;
 using System.Security.Cryptography;
 using System.Text;
@@ -123,6 +124,7 @@ public static class PluginStore
             throw new InvalidOperationException("Files changed after loading: restart DesktopIsland");
 
         var assembly = AssemblyLoadContext.Default.LoadFromAssemblyPath(Path.Combine(plugin.Folder, plugin.Assembly));
+        PluginXamlResources.Register(assembly, plugin.Folder);
         Loaded[plugin.Id] = (plugin.Folder, plugin.Hash);     // до GetExportedTypes: там нужны зависимости
 
         var type = assembly.GetExportedTypes().Single(
@@ -148,6 +150,161 @@ public static class PluginStore
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// Извлекает ZIP во временную папку, проверяет manifest и безопасные пути,
+    /// затем атомарно заменяет папку пользователя с тем же Id.
+    /// </summary>
+    public static PluginInfo InstallZip(string zipPath)
+    {
+        if (string.IsNullOrWhiteSpace(zipPath) || !File.Exists(zipPath))
+            throw new FileNotFoundException("ZIP file not found", zipPath);
+
+        Directory.CreateDirectory(Root);
+        string staging = Path.Combine(Root, $".install-{Guid.NewGuid():N}");
+        string stagingRoot = Path.GetFullPath(staging);
+
+        try
+        {
+            Directory.CreateDirectory(stagingRoot);
+
+            using (var archive = ZipFile.OpenRead(zipPath))
+            {
+                foreach (var entry in archive.Entries)
+                {
+                    string relative = entry.FullName.Replace('\\', '/');
+
+                    if (relative.Length == 0)
+                        continue;
+
+                    if (relative.StartsWith('/')
+                        || Path.IsPathRooted(relative)
+                        || relative.Any(c => c == ':'))
+                        throw new InvalidDataException("Unsafe archive path");
+
+                    var segments = relative.Split('/', StringSplitOptions.RemoveEmptyEntries);
+
+                    if (segments.Any(s => s is ".." or "."))
+                        throw new InvalidDataException("Unsafe archive path");
+
+                    string destination = Path.GetFullPath(
+                        Path.Combine(stagingRoot, relative.Replace('/', Path.DirectorySeparatorChar)));
+                    string relativeDestination = Path.GetRelativePath(stagingRoot, destination);
+
+                    if (relativeDestination.StartsWith(".." + Path.DirectorySeparatorChar,
+                            StringComparison.Ordinal)
+                        || relativeDestination == ".."
+                        || Path.IsPathRooted(relativeDestination))
+                        throw new InvalidDataException("Archive path escapes the staging folder");
+
+                    if (entry.FullName.EndsWith('/') || entry.FullName.EndsWith('\\'))
+                    {
+                        Directory.CreateDirectory(destination);
+                        continue;
+                    }
+
+                    Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+                    entry.ExtractToFile(destination, overwrite: false);
+                }
+            }
+
+            string candidate = FindManifestRoot(stagingRoot);
+            var plugin = ReadInstalledManifest(candidate);
+
+            if (Scan().Any(p => p.Bundled && p.Id == plugin.Id))
+                throw new InvalidOperationException($"Id '{plugin.Id}' is reserved by an official extension");
+
+            if (Loaded.ContainsKey(plugin.Id))
+                throw new InvalidOperationException("This extension is already loaded; restart DesktopIsland before updating it");
+
+            string destinationFolder = Path.Combine(Root, plugin.Id);
+            string backup = Path.Combine(Root, $".backup-{Guid.NewGuid():N}");
+
+            if (Directory.Exists(destinationFolder))
+            {
+                Directory.Move(destinationFolder, backup);
+
+                try
+                {
+                    Directory.Move(candidate, destinationFolder);
+                }
+                catch
+                {
+                    if (Directory.Exists(destinationFolder))
+                        Directory.Delete(destinationFolder, recursive: true);
+
+                    Directory.Move(backup, destinationFolder);
+                    throw;
+                }
+
+                if (Directory.Exists(backup))
+                    Directory.Delete(backup, recursive: true);
+            }
+            else
+            {
+                Directory.Move(candidate, destinationFolder);
+            }
+
+            var installed = Scan().Single(p => !p.Bundled && p.Id == plugin.Id);
+            SetApproved(installed, false);
+            return installed;
+        }
+        finally
+        {
+            if (Directory.Exists(stagingRoot))
+                Directory.Delete(stagingRoot, recursive: true);
+        }
+    }
+
+    private static string FindManifestRoot(string stagingRoot)
+    {
+        string rootManifest = Path.Combine(stagingRoot, "manifest.json");
+
+        if (File.Exists(rootManifest))
+            return stagingRoot;
+
+        var manifests = Directory.GetFiles(stagingRoot, "manifest.json", SearchOption.AllDirectories);
+
+        if (manifests.Length != 1)
+            throw new InvalidDataException("ZIP must contain exactly one manifest.json");
+
+        return Path.GetDirectoryName(manifests[0])!;
+    }
+
+    private static PluginInfo ReadInstalledManifest(string folder)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(File.ReadAllText(Path.Combine(folder, "manifest.json")));
+            var m = doc.RootElement;
+
+            if (m.GetProperty("apiVersion").GetInt32() != ApiVersion)
+                throw new NotSupportedException("Unsupported apiVersion");
+
+            string id = m.GetProperty("id").GetString() ?? "";
+            string name = m.GetProperty("name").GetString() ?? "";
+            string version = m.GetProperty("version").GetString() ?? "";
+            string assembly = m.GetProperty("assembly").GetString() ?? "";
+
+            if (id.Length == 0 || id.Length > 32 || id[0] == '-'
+                || id.Any(c => !((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-')))
+                throw new InvalidDataException("Invalid extension Id");
+
+            if (name.Length == 0 || version.Length == 0)
+                throw new InvalidDataException("Manifest name and version are required");
+
+            if (assembly != Path.GetFileName(assembly)
+                || assembly.Length == 0
+                || !File.Exists(Path.Combine(folder, assembly)))
+                throw new InvalidDataException("Manifest assembly is missing or unsafe");
+
+            return new PluginInfo(id, name, version, folder, assembly, HashOf(folder), Bundled: false);
+        }
+        catch (Exception ex) when (ex is not InvalidOperationException)
+        {
+            throw new InvalidDataException("Invalid plugin manifest", ex);
+        }
     }
 
     private static Dictionary<string, string> Load()
