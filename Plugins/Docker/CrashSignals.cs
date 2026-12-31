@@ -46,7 +46,7 @@ internal sealed class CrashSignals(IExtensionHost host)
                 Key: $"exit:{exit.Id}",
                 Title: exit.Name,
                 Subtitle: exit.ExitCode is { } code ? $"Exited with code {code}" : "Exited",
-                Glyph: "\uE7BA",
+                Glyph: Glyphs.Warning,
                 Priority: NotificationPriority.High,
                 Mode: NotificationMode.Transient,
                 Duration: TimeSpan.FromSeconds(6)));
@@ -59,7 +59,7 @@ internal sealed class CrashSignals(IExtensionHost host)
                 Key: CountKey,
                 Title: _unseen == 1 ? "1 container exited" : $"{_unseen} containers exited",
                 Subtitle: null,
-                Glyph: "\uE7BA",
+                Glyph: Glyphs.Warning,
                 Priority: NotificationPriority.High,
                 Mode: NotificationMode.Persistent));
         }

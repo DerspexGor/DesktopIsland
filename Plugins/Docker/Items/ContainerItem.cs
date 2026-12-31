@@ -83,7 +83,7 @@ public sealed partial class ContainerItem(string id, ProjectItem project) : Obse
         OnPropertyChanged(nameof(ShowRestart));
         OnPropertyChanged(nameof(ShowMetrics));
     }
-    public string ActionGlyph => IsRunning ? "\uEE95" : "\uF5B0";
+    public string ActionGlyph => IsRunning ? Glyphs.StopSolid : Glyphs.PlaySolid;
     public string ActionTooltip => IsRunning ? "Stop" : "Start";
 
     public void Update(ContainerInfo info)

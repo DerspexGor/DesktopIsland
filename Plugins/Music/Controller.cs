@@ -221,7 +221,7 @@ public sealed partial class Controller : ExtensionController
         Duration.TotalSeconds
     );
 
-    public string PlaybackGlyph => IsPlaying ? "\uE769" : "\uE768";
+    public string PlaybackGlyph => IsPlaying ? Glyphs.Pause : Glyphs.Play;
 
     private static string FormatTime(TimeSpan time)
     {

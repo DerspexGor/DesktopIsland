@@ -13,7 +13,7 @@
   <Identity
     Name="dbe900c6-be9a-4c14-bc0a-03ebd344205c"
     Publisher="CN=Derspex_Gor"
-    Version="0.1.6.0" />
+    Version="0.2.0.0" />
 
   <mp:PhoneIdentity PhoneProductId="dbe900c6-be9a-4c14-bc0a-03ebd344205c" PhonePublisherId="00000000-0000-0000-0000-000000000000"/>
 

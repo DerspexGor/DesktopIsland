@@ -63,6 +63,9 @@ public static class PluginStore
 
         foreach (string folder in Directory.GetDirectories(root))
         {
+            if (Path.GetFileName(folder).StartsWith('.'))
+                continue;
+
             // В папке приложения лежат и ресурсы встроенных расширений, без manifest.json
             if (bundled && !File.Exists(Path.Combine(folder, "manifest.json")))
                 continue;

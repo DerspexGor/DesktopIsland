@@ -45,4 +45,9 @@ public sealed partial class SettingsWindow : Window
             _ => new GeneralPage()
         };
     }
+
+    public void Select(string tag) =>
+        Navigation.SelectedItem = Navigation.MenuItems
+            .OfType<NavigationViewItem>()
+            .First(i => (string)i.Tag == tag);
 }

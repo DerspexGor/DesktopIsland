@@ -8,7 +8,7 @@ public sealed partial class Extension : IExtension, IDisposable
 
     public string Id => "docker";
     public string Name => "Docker";
-    public string Icon => "\uE7B8";
+    public string Icon => Glyphs.Docker;
     public string IconPath => Path.Combine(
         Path.GetDirectoryName(typeof(Extension).Assembly.Location)!, "Assets", "icon.svg");
 

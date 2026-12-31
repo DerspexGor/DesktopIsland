@@ -58,7 +58,7 @@ public sealed partial class MediaSessionItem : ObservableBase, IDisposable
     public bool IsActive { get => _isActive; set => SetProperty(ref _isActive, value); }
 
     public string Subtitle => Artist.Length > 0 ? $"{Title} · {Artist}" : Title;
-    public string StateGlyph => IsPlaying ? "\uE768" : "\uE769";
+    public string StateGlyph => IsPlaying ? Glyphs.Play : Glyphs.Pause;
 
     public GlobalSystemMediaTransportControlsSession Source { get; }
     public string Id { get; }

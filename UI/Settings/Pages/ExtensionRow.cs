@@ -193,7 +193,7 @@ public sealed partial class ExtensionRow(IExtension extension) : ObservableBase
         IsExpanded ? Visibility.Visible : Visibility.Collapsed;
 
     public string ExpandGlyph =>
-        IsExpanded ? "\uE70E" : "\uE70D";
+        IsExpanded ? Glyphs.ChevronUp : Glyphs.ChevronDown;
 
     public void Apply(bool enabled, bool signals, bool showInDock, bool isAmbient, ExtensionFailure? failure)
     {

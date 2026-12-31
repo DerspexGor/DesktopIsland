@@ -199,12 +199,12 @@ public sealed partial class ExtensionsPage : UserControl
 
         foreach (var plugin in plugins.Where(p => !p.Bundled && !connected.Any(e => e.Id == p.Id)))
             Rows.Add(new ExtensionRow(new PluginStub(plugin)) { Plugin = plugin });
-
+        
         foreach (var row in Rows)
             row.IsExpanded = expanded.Contains(row.Extension.Id);
 
         Sync();
-        ShowFooter(restartNeeded: Rows.Any(r => r.PluginBadge.Length > 0));
+        ShowFooter(restartNeeded: Rows.Any(r => r.Plugin is { } p && PluginStore.NeedsRestart(p)));
     }
 
     private void ShowFooter(bool restartNeeded)

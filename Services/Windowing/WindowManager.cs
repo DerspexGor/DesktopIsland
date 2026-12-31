@@ -293,7 +293,7 @@ public sealed partial class WindowManager
 
     // ───────────── Settings ─────────────
 
-    public void ShowSettings()
+    public void ShowSettings(string? page = null)
     {
         if (_settingsWindow is null)
         {
@@ -308,7 +308,11 @@ public sealed partial class WindowManager
             };
         }
 
+        if (page is not null)
+            _settingsWindow.Select(page);
+
         _settingsWindow.Activate();
+        WindowHelper.BringToForeground(_settingsWindow);
     }
 
     // ───────────── Фокус ─────────────

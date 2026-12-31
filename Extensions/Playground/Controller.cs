@@ -6,7 +6,7 @@ namespace DesktopIsland.Extensions.Playground;
 /// <summary>Отправка сигналов через ExtensionHost: проверяется реальный путь (клэмп приоритета, префикс Key, OnClick).</summary>
 public sealed class Controller : ExtensionController
 {
-    private const string Glyph = "\uEBE8";
+    private const string Glyph = Glyphs.Bug;
 
     private readonly HashSet<string> _keys = [];
     private bool _failNextExpandView;

@@ -1,4 +1,5 @@
-﻿using H.NotifyIcon;
+﻿using DesktopIsland.Extensions;
+using H.NotifyIcon;
 using H.NotifyIcon.Core;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -54,7 +55,7 @@ public sealed partial class TrayIconService : IDisposable
                 {
                     Text = "Settings",
                     MinWidth = MenuItemMinWidth,
-                    Icon = new FontIcon { Glyph = "\uE713" },
+                    Icon = new FontIcon { Glyph = Glyphs.Settings },
                     Command = new RelayCommand(
                         () => App.Instance.WindowManager.ShowSettings()
                     )
@@ -66,7 +67,7 @@ public sealed partial class TrayIconService : IDisposable
                 {
                     Text = "Exit",
                     MinWidth = MenuItemMinWidth,
-                    Icon = new FontIcon { Glyph = "\uE7E8" },
+                    Icon = new FontIcon { Glyph = Glyphs.Exit },
                     Command = new RelayCommand(
                         () => App.Instance.Shutdown()
                     )
@@ -80,7 +81,7 @@ public sealed partial class TrayIconService : IDisposable
         bool hidden = App.Instance.WindowManager.IsManuallyHidden;
 
         _dockVisibilityItem.Text = hidden ? "Show Dock" : "Hide Dock";
-        _dockVisibilityItem.Icon = new FontIcon { Glyph = hidden ? "\uE7B3" : "\uED1A" };
+        _dockVisibilityItem.Icon = new FontIcon { Glyph = hidden ? Glyphs.Show : Glyphs.Hide };
     }
 
     public void Dispose()

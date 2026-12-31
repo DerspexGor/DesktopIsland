@@ -12,7 +12,7 @@ internal sealed partial class PluginStub(PluginInfo plugin) : IExtension
 {
     public string Id => plugin.Id;
     public string Name => plugin.Name;
-    public string Icon => "\uEA86";
+    public string Icon => Glyphs.Extension;
 
     public FrameworkElement CreateExpandView() => throw new NotSupportedException();
 }

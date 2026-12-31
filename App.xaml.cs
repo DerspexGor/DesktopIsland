@@ -7,6 +7,8 @@ namespace DesktopIsland;
 
 public partial class App : Application
 {
+    private const string OpenSettingsArg = "--settings";
+
     private DispatcherQueue _ui = null!;
 
     public static App Instance { get; private set; } = null!;
@@ -69,8 +71,11 @@ public partial class App : Application
             Connect(extension);
         }
 
-        WindowManager.Initialize();
         TrayIcon = new TrayIconService();
+        WindowManager.Initialize();
+
+        if (Environment.GetCommandLineArgs().Contains(OpenSettingsArg))
+            WindowManager.ShowSettings("extensions");
     }
 
     private void Connect(IExtension extension)

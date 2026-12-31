@@ -1,6 +1,6 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
 	<OutputType>WinExe</OutputType>
 	<TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
 	<TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
@@ -34,11 +34,11 @@
 
   <!-- Отдельные проекты и упаковочные артефакты не включаем в приложение -->
   <ItemGroup>
-    <Compile Remove="Abstractions\**;Plugins\**;Experiments\**;artifacts\**" />
-    <Page Remove="Abstractions\**;Plugins\**;Experiments\**;artifacts\**" />
-    <None Remove="Abstractions\**;Plugins\**;Experiments\**;artifacts\**" />
-    <Content Remove="Abstractions\**;Plugins\**;Experiments\**;artifacts\**" />
-    <EmbeddedResource Remove="Abstractions\**;Plugins\**;Experiments\**;artifacts\**" />
+    <Compile Remove="Abstractions\**;Plugins\**;Experiments\**;artifacts\**;Tests\**" />
+    <Page Remove="Abstractions\**;Plugins\**;Experiments\**;artifacts\**;Tests\**" />
+    <None Remove="Abstractions\**;Plugins\**;Experiments\**;artifacts\**;Tests\**" />
+    <Content Remove="Abstractions\**;Plugins\**;Experiments\**;artifacts\**;Tests\**" />
+    <EmbeddedResource Remove="Abstractions\**;Plugins\**;Experiments\**;artifacts\**;Tests\**" />
     <ProjectReference Include="Abstractions\DesktopIsland.Abstractions.csproj" />
   </ItemGroup>
 
@@ -82,7 +82,7 @@
 	<AppxPackageSigningEnabled>true</AppxPackageSigningEnabled>
 	<PackageCertificateKeyFile>DesktopIsland_TemporaryKey.pfx</PackageCertificateKeyFile>
 	<AppxPackageSigningTimestampDigestAlgorithm>SHA256</AppxPackageSigningTimestampDigestAlgorithm>
-	<AppxAutoIncrementPackageRevision>true</AppxAutoIncrementPackageRevision>
+	<AppxAutoIncrementPackageRevision>false</AppxAutoIncrementPackageRevision>
 	<GenerateTestArtifacts>false</GenerateTestArtifacts>
 	<AppxBundle>Never</AppxBundle>
 	<HoursBetweenUpdateChecks>0</HoursBetweenUpdateChecks>

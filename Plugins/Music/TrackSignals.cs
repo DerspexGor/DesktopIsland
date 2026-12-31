@@ -66,7 +66,7 @@ internal sealed class TrackSignals(IExtensionHost host)
             Key: Key,
             Title: title,
             Subtitle: artist.Length > 0 ? artist : null,
-            Glyph: "\uE189",
+            Glyph: Glyphs.Music,
             Priority: NotificationPriority.Normal,
             Mode: NotificationMode.Transient,
             Duration: TimeSpan.FromSeconds(4),

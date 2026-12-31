@@ -131,7 +131,7 @@ public sealed partial class ExpandWindow : Window
         HorizontalAlignment = HorizontalAlignment.Center,
         Children =
     {
-        new FontIcon { Glyph = "\uE7BA", FontSize = 48, Opacity = 0.6 },
+        new FontIcon { Glyph = Glyphs.Warning, FontSize = 48, Opacity = 0.6 },
         new TextBlock
         {
             Text = $"{extension.Name} failed to load",
