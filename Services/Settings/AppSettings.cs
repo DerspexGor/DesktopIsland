@@ -13,6 +13,9 @@ public sealed class AppSettings
     public AppTheme Theme { get; set; } = AppTheme.System;
     public DockSettings Dock { get; set; } = new();
     public List<ExtensionSettings> Extensions { get; set; } = [];
+
+    /// <summary>Настройки удалённых с сохранением данных: вернутся при повторной установке.</summary>
+    public List<ExtensionSettings> Removed { get; set; } = [];
 }
 
 public sealed class DockSettings

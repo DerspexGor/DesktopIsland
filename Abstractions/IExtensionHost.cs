@@ -10,6 +10,12 @@ public interface IExtensionHost
     ILogger Log { get; }
     INotificationSink Notifications { get; }
 
+    /// <summary>
+    /// Папка для настроек, кэша и прочих данных расширения. Создаётся при обращении.
+    /// Переживает обновление; удаляется, только если пользователь удаляет расширение вместе с данными.
+    /// </summary>
+    string DataDirectory { get; }
+
     /// <summary>Expand именно этого расширения сейчас на экране.</summary>
     bool IsExpandShowing { get; }
     bool IsEnabled { get; }

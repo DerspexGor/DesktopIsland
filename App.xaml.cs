@@ -53,11 +53,25 @@ public partial class App : Application
         AppLog.SessionStart();
         _ui = DispatcherQueue.GetForCurrentThread();
 
+        // Выключенные расширения не загружаются, поэтому настройки читаются до создания.
+        var applied = PluginStore.ApplyPending();     // до Scan и загрузки DLL
+
+        var plugins = PluginStore.Scan().Where(p => p.Approved && p.Problem is null).ToList();
+        Settings = new SettingsService(ExtensionRegistry.BuiltInIds.Concat(plugins.Select(p => p.Id)));
+
+        foreach (var op in applied)
+        {
+            if (op.Kind == OperationKind.Uninstall)
+                Settings.Forget(op.Id, keep: !op.DeleteData);
+
+            Guard($"Finish {op.Kind} of '{op.Id}'", () => PluginStore.Finish(op));
+        }
+
         // Конструкторы расширений уже под защитой обработчиков сбоев и защитой реестра
-        Extensions = ExtensionRegistry.GetAll();
+        Extensions = ExtensionRegistry.GetAll(plugins.Where(p => Settings.For(p.Id).Enabled));
 
         Runtime = new ExtensionRuntime();   // до Ambient: AmbientService может сообщить о сбое уже в конструкторе
-        Settings = new SettingsService(Extensions.Select(e => e.Id));   // до хаба и расширений
+
         Ambient = new AmbientService(Extensions, Settings, Runtime, () => ActiveExtensions);   // до расширений: ловит их события
         Notifications = new NotificationHub();   // на UI-потоке
         WindowManager = new WindowManager();
@@ -187,7 +201,7 @@ public partial class App : Application
             });
 
             // При успехе не возвращается
-            var failure = Microsoft.Windows.AppLifecycle.AppInstance.Restart("");
+            var failure = Microsoft.Windows.AppLifecycle.AppInstance.Restart(OpenSettingsArg);
             AppLog.Error($"Restart failed: {failure}");
         }
 

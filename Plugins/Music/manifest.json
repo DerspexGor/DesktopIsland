@@ -3,5 +3,8 @@
   "name": "Music",
   "version": "0.1.0",
   "apiVersion": 1,
+  "author": "Derspex_Gor",
+  "description": "Controls what is playing in Windows media players and browsers.",
+  "website": "https://github.com/DerspexGor/DesktopIsland",
   "assembly": "Music.dll"
 }

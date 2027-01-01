@@ -57,38 +57,47 @@ project.
 }
 ```
 
-All fields are required. **The folder name must equal `id`.**
+`id`, `name`, `version`, `apiVersion` and `assembly` are required. **The folder name must equal `id`.**
 
 | Field | Meaning |
 | --- | --- |
 | `id` | Must equal `IExtension.Id`, otherwise the extension is not loaded. |
 | `name` | Shown before the extension is loaded. Afterwards `IExtension.Name` is used. |
-| `version` | Shown in Settings only. Versions are not compared. |
+| `version` | SemVer, such as `1.2.3`. |
 | `apiVersion` | Contract version. The only supported value is `1`. |
 | `assembly` | DLL file name in the same folder, without a path. |
+| `author`, `description` | Optional, shown in Settings. |
+| `website` | Optional `http`/`https` link. |
+| `icon` | Optional SVG path inside the folder, `Assets/icon.svg` by default. |
+| `minCoreVersion`, `maxCoreVersion` | Optional SemVer range of supported DesktopIsland versions. |
 
 A folder with a missing or broken manifest, an unsupported `apiVersion` or a missing DLL is skipped, and the
 reason is written to `desktopisland.log`.
 
 ### Bundled extensions
 
-Extensions in `<app folder>\Extensions\<id>` ship with the installer. They use the same manifest, load without
-activation and take precedence over a user folder with the same `id`.
+Extensions in `<app folder>\Extensions\<id>` ship with the installer. They use the same manifest, are enabled by default, need no confirmation and take precedence over a user folder with the same `id`.
 
-### Install and activate
+### Install and enable
 
-1. Copy the files into a new folder under `Extensions`. Settings has a link that opens it.
+1. Copy the files into a new folder under `Extensions`, or use **Install .zip** in Settings.
 2. Open **Settings → Extensions** (switch to another page and back to rescan).
-3. Click **Activate**. No code is loaded before this.
+3. Turn the extension on. No code is loaded before this. A new external extension starts disabled.
 
-Activation is bound to a hash of **all files** in the folder, including subfolders:
+Disabled extensions are not loaded. The first enable asks for confirmation and trusts a hash of **all files**
+in the folder, including subfolders:
 
-- Any change requires activating again.
+- Any change disables the extension until you enable it again.
 - If the DLL is already loaded, the app must be restarted first: a loaded DLL can't be unloaded or replaced.
-- **Never write into your own folder** at runtime (settings, cache, logs): it cancels the activation.
-  Use a folder such as `%LOCALAPPDATA%\<YourExtension>`.
+- **Never write into your own folder** at runtime (settings, cache, logs): it cancels the trust.
+  Use `host.DataDirectory`.
 
-**Deactivate** stops the extension immediately; its DLL stays in memory until restart.
+Turning an extension off disposes it immediately; its DLL stays in memory until restart.
+
+**Install .zip** checks the package before touching installed files: manifest, x64 build and dependencies
+(code is not loaded). The same version is skipped, a downgrade needs confirmation, and the installed extension
+starts disabled. A loaded extension is updated or uninstalled after a restart.
+Replaced files are kept in `Extensions\.backup\<id>\<version>`.
 
 ### Files and icons
 
@@ -110,12 +119,12 @@ public string IconPath => Path.Combine(folder, "icon.svg");   // must be an abso
 - `CreateDockView()`, `SupportsAmbient`, `HasAmbient`: optional Dock view. Raise `AmbientChanged` on the
   UI thread; `AmbientGrace` keeps the view when the source drops briefly.
 - `MaxPriority`: cap for signal priority.
-- `Initialize(IExtensionHost host)`: called for every loaded extension, including disabled ones.
-  Check `host.IsEnabled` before doing any work.
+- `Initialize(IExtensionHost host)`: called after the extension is loaded. Check `host.IsEnabled` before doing any work.
 - Implement `IDisposable` to stop timers and subscriptions on exit, failure or deactivation.
 
 ## IExtensionHost
 
+- `DataDirectory`: folder for your data. Survives updates; deleted only when the user uninstalls with data.
 - `Log`: the extension's logger (`ext-<id>.log`).
 - `Notifications`: `Post`, `Withdraw`, `WithdrawAll`, callable from any thread.
 - `IsEnabled`, `EnabledChanged`: start and stop work.

@@ -50,6 +50,9 @@ public sealed partial class ExtensionHost : IExtensionHost, INotificationSink, I
 
     public INotificationSink Notifications => this;
 
+    public string DataDirectory =>
+        Directory.CreateDirectory(Path.Combine(AppPaths.DataRoot, _extension.Id)).FullName;
+
     public bool IsEnabled => _enabled;
     public event Action<bool>? EnabledChanged;
 

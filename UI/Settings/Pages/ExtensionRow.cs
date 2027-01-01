@@ -84,7 +84,7 @@ public sealed partial class ExtensionRow(IExtension extension) : ObservableBase
     public bool EnabledInput
     {
         get => Enabled;
-        set { if (value != Enabled) Edit(s => s.Enabled = value); }
+        set { if (value != Enabled) ToggleRequested?.Invoke(this, value); }
     }
 
     public bool SignalsInput
@@ -105,6 +105,21 @@ public sealed partial class ExtensionRow(IExtension extension) : ObservableBase
             return;
 
         App.Instance.Settings.Update(a => change(a.Extensions.First(s => s.Id == Extension.Id)));
+    }
+
+    /// <summary>Включение и выключение делает страница: нужно загрузить или выгрузить код.</summary>
+    public Action<ExtensionRow, bool>? ToggleRequested { get; set; }
+
+    /// <summary>Вернуть тумблер к фактическому состоянию (отмена, ошибка).</summary>
+    public void ResetToggle() => OnPropertyChanged(nameof(EnabledInput));
+
+    private string _stateBadge = "";
+
+    /// <summary>«Error» или «Incompatible».</summary>
+    public string StateBadge
+    {
+        get => _stateBadge;
+        private set => SetProperty(ref _stateBadge, value);
     }
 
     private bool _isFailed;
@@ -139,31 +154,48 @@ public sealed partial class ExtensionRow(IExtension extension) : ObservableBase
         private set => SetProperty(ref _failureMessage, value);
     }
 
-    /// <summary>Упавшее расширение включить нельзя: оно исключено до перезапуска.</summary>
-    public bool CanEdit => !IsStub && (!IsFailed || Enabled);
+    /// <summary>Упавшее нельзя включить заново до перезапуска, несовместимое и с ошибкой manifest вообще.</summary>
+    public bool CanEdit => Pending?.Kind != OperationKind.Uninstall && (IsStub
+        ? Plugin is { Problem: null } && !PluginStore.NeedsRestart(Plugin)
+        : !IsFailed || Enabled);
 
-    // ───────────── External extension ─────────────
+    // ───────────── Plugin ─────────────
 
-    /// <summary>null: расширение встроенное.</summary>
+    /// <summary>null: расширение из самого приложения.</summary>
     public PluginInfo? Plugin { get; set; }
 
-    /// <summary>Не подключено: переключатель выключен и серый, настроек нет.</summary>
+    /// <summary>Не загружено: только тумблер, лог и папка.</summary>
     public bool IsStub => Extension is PluginStub;
 
     public Visibility SettingsVisibility => IsStub ? Visibility.Collapsed : Visibility.Visible;
     public Visibility PluginVisibility => Plugin is null ? Visibility.Collapsed : Visibility.Visible;
-    public string PluginTitle => $"External extension {Plugin?.Version}";
+    public string PluginTitle => $"{(Plugin?.Bundled == true ? "Official" : "External")} extension {Plugin?.Version}";
     public string PluginFolder => Plugin?.Folder ?? "";
-    public string PluginAction => Plugin?.Approved == true ? "Deactivate" : "Activate";
 
-    public Visibility ActivateVisibility => Plugin is { Approved: false } ? Visibility.Visible : Visibility.Collapsed;
-    public Visibility DeactivateVisibility => Plugin is { Approved: true } ? Visibility.Visible : Visibility.Collapsed;
+    /// <summary>Отложенная операция и сохранённая версия: читаются один раз при построении строки.</summary>
+    public ExtensionOperation? Pending { get; set; }
+    public IReadOnlyList<string> Backups { get; set; } = [];
+
+    public string Author => Plugin?.Author is { } author ? $"by {author}" : "";
+    public string Description => Plugin?.Description ?? "";
+    public Uri? Website => Plugin?.Website;
+
+    public Visibility AuthorVisibility => Author.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility DescriptionVisibility => Description.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility WebsiteVisibility => Website is null ? Visibility.Collapsed : Visibility.Visible;
 
     public string PluginBadge =>
-        Plugin is null ? ""
-        : PluginStore.NeedsRestart(Plugin) ? "Restart to update"
-        : IsStub && PluginStore.IsInMemory(Plugin) ? "In memory"
+        Pending is not null ? (Pending.Kind == OperationKind.Uninstall ? "Pending uninstall" : "Pending update")
+        : Plugin is not null && PluginStore.NeedsRestart(Plugin) ? "Restart to update"
         : "";
+
+    // Официальные пока ставит и удаляет только установщик приложения
+    private bool IsUserPlugin => Plugin is { Bundled: false };
+
+    public Visibility UninstallVisibility => IsUserPlugin && Pending is null ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility RestoreVisibility => IsUserPlugin && Pending is null && Backups.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility UpdateVisibility => UninstallVisibility;
+    public Visibility CancelVisibility => Pending is not null ? Visibility.Visible : Visibility.Collapsed;
 
     public Visibility PluginBadgeVisibility => PluginBadge.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
 
@@ -195,16 +227,18 @@ public sealed partial class ExtensionRow(IExtension extension) : ObservableBase
     public string ExpandGlyph =>
         IsExpanded ? Glyphs.ChevronUp : Glyphs.ChevronDown;
 
-    public void Apply(bool enabled, bool signals, bool showInDock, bool isAmbient, ExtensionFailure? failure)
+    public void Apply(bool enabled, bool signals, bool showInDock, bool isAmbient,
+        string? badge = null, string title = "", string message = "")
     {
         Enabled = enabled;
         Signals = signals;
         IsAmbient = isAmbient;
         ShowInDock = showInDock;
 
-        FailureTitle = failure is null ? "" : $"Failed in {failure.Where} at {failure.Time:HH:mm:ss}";
-        FailureMessage = failure?.Message ?? "";
-        IsFailed = failure is not null;
+        StateBadge = badge ?? "";
+        FailureTitle = title;
+        FailureMessage = message;
+        IsFailed = badge is not null;
     }
 
     private void RefreshLog() => HasLog = File.Exists(LogPath);

@@ -15,6 +15,13 @@ if ($LASTEXITCODE -ne 0) {
     throw "publish failed"
 }
 
+$official = "$root\artifacts\official"
+Remove-Item $official -Recurse -Force -ErrorAction SilentlyContinue
+
+foreach ($name in "Music", "Docker") {
+    & "$root\build-plugin.ps1" -Name $name -Configuration Release -OfficialOutput $official
+}
+
 $iscc = "$env:ProgramFiles\Inno Setup 7\ISCC.exe"
 if (-not (Test-Path $iscc)) {
     throw "ISCC.exe not found: $iscc"

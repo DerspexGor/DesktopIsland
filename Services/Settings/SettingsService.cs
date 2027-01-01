@@ -24,10 +24,7 @@ public sealed class SettingsService
         // Новые расширения дописываются в конец с настройками по умолчанию.
         // Неизвестные Id не удаляем: например, Playground есть только в DEBUG, а порядок терять не надо.
         foreach (string id in extensionIds)
-        {
-            if (!Current.Extensions.Any(e => e.Id == id))
-                Current.Extensions.Add(new ExtensionSettings { Id = id });
-        }
+            Ensure(id);
 
         // Не перезаписываем недоступный или созданный более новой версией файл.
         if (!unreadable && _canSave)
@@ -37,12 +34,31 @@ public sealed class SettingsService
     public ExtensionSettings For(string extensionId) =>
         Current.Extensions.First(e => e.Id == extensionId);
 
-    /// <summary>Добавляет настройки по умолчанию расширению, подключённому во время работы.</summary>
+    /// <summary>Добавляет настройки расширению: прежние из Removed или по умолчанию.</summary>
     public void Ensure(string extensionId)
     {
-        if (!Current.Extensions.Any(e => e.Id == extensionId))
-            Current.Extensions.Add(new ExtensionSettings { Id = extensionId });
+        if (Current.Extensions.Any(e => e.Id == extensionId))
+            return;
+
+        var removed = Current.Removed.FirstOrDefault(e => e.Id == extensionId);
+        Current.Removed.RemoveAll(e => e.Id == extensionId);
+        Current.Extensions.Add(removed ?? new ExtensionSettings { Id = extensionId });
     }
+
+    /// <summary>Расширение удалено. keep: настройки уходят в Removed, иначе стираются.</summary>
+    public void Forget(string extensionId, bool keep) => Update(settings =>
+    {
+        var entry = settings.Extensions.FirstOrDefault(e => e.Id == extensionId);
+        settings.Extensions.RemoveAll(e => e.Id == extensionId);
+
+        if (!keep)
+            settings.Removed.RemoveAll(e => e.Id == extensionId);
+        else if (entry is not null)
+        {
+            settings.Removed.RemoveAll(e => e.Id == extensionId);
+            settings.Removed.Add(entry);
+        }
+    });
 
     public void Update(Action<AppSettings> change)
     {
@@ -81,6 +97,8 @@ public sealed class SettingsService
 
             settings.Dock ??= new DockSettings();
             settings.Extensions ??= [];
+            settings.Removed ??= [];
+            settings.Removed.RemoveAll(e => e is null || string.IsNullOrWhiteSpace(e.Id));
             RemoveInvalidExtensionEntries(settings);
             return settings;
         }

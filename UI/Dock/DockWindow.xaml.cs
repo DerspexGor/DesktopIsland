@@ -41,12 +41,8 @@ public sealed partial class DockWindow : Window
 
         Closed += (_, _) => Detach();
 
-        // Диагностика Windows 10: DI_DOCK=nobackdrop / noembed
-        string diag = Environment.GetEnvironmentVariable("DI_DOCK") ?? "";
-
         AppLog.Info("Dock: backdrop");
-        if (!diag.Contains("nobackdrop"))
-            SystemBackdrop = new TransparentTintBackdrop();
+        SystemBackdrop = new TransparentTintBackdrop();
 
         // Activate before embedding into taskbar.
         AppLog.Info("Dock: activate");
@@ -60,6 +56,10 @@ public sealed partial class DockWindow : Window
     private void ApplyAmbient()
     {
         var ambient = App.Instance.Ambient.Current;
+
+        // Виды выключенных расширений: при повторном включении будет новый экземпляр
+        foreach (var gone in _dockViews.Keys.Where(e => !App.Instance.Extensions.Contains(e)).ToList())
+            _dockViews.Remove(gone);
 
         // Автоскрытие: Ambient пропал, Dock скоро скроется. На это время остаётся прежний вид, а не пустое окно.
         // Без Ambient и без прежнего вида (старт) показывается заглушка.
@@ -105,9 +105,6 @@ public sealed partial class DockWindow : Window
     /// </summary>
     public bool PlaceInTaskbar(bool show = false)
     {
-        if (Environment.GetEnvironmentVariable("DI_DOCK")?.Contains("noembed") == true)
-            return true;
-
         return WindowHelper.PlaceInTaskbar(
             this,
             App.Instance.Settings.Current.Dock,
